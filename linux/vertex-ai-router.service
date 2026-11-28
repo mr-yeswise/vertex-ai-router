@@ -1,0 +1,24 @@
+[Unit]
+Description=Vertex AI Router (OpenAI-compatible, Gemini-only)
+Documentation=file://%h/.local/share/vertex-ai-router/README-linux.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=%h/.config/vertex-ai-router/router.env
+
+[Service]
+Type=exec
+EnvironmentFile=%h/.config/vertex-ai-router/router.env
+Environment=PYTHONUNBUFFERED=1
+WorkingDirectory=%h/.local/share/vertex-ai-router/app
+ExecStart=%h/.local/share/vertex-ai-router/venv/bin/python -m uvicorn main:app --app-dir %h/.local/share/vertex-ai-router/app --host ${ROUTER_HOST} --port ${ROUTER_PORT} --no-server-header
+Restart=on-failure
+RestartSec=5
+# Hardening that works for user services without extra privileges
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=-%h/.config/gcloud
+UMask=0077
+
+[Install]
+WantedBy=default.target

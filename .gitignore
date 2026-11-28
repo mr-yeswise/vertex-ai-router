@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.bak
+__pycache__/
+.DS_Store
+
+# uv-managed venv (created 2026-11-17, deps from requirements.txt)
+.venv/
+
+# Local router settings (real project id) - never commit
+env.txt
+
+# uv-managed venv (created 2026-11-17, deps from requirements.txt)
+.venv/
+
+# PyInstaller work dir (windows/build.ps1)
+build/

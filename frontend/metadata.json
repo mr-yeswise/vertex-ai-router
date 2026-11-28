@@ -1,0 +1,4 @@
+{
+  "name": "Vertex AI ↔ OpenAI Proxy & Router Studio",
+  "description": "Production-grade FastAPI & Python proxy studio connecting OpenAI API client requests to Google Cloud Vertex AI via the unified google-genai SDK, featuring live protocol translation, interactive agent sandbox, SSE streaming debugger, and complete exportable code."
+}

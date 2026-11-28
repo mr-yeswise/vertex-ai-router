@@ -1,0 +1,106 @@
+# CI: offline tests and the Windows exe build on every PR and every push to main,
+# and a GitHub release with VertexAIRouter.exe for every commit that lands on main.
+# No Google credentials are used anywhere: all tests run against fakes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  PYTHON_VERSION: "3.12"
+  PYTHONPATH: ""
+
+jobs:
+  test:
+    name: Tests (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Create venv
+        run: |
+          uv venv .venv --python "$PYTHON_VERSION"
+          uv pip install --python .venv/bin/python -r requirements.txt
+      - name: Compile every tracked Python file
+        run: git ls-files '*.py' | xargs .venv/bin/python -m py_compile
+      - name: Upstream error handling (retry, status codes, streams)
+        run: .venv/bin/python test_upstream_errors.py
+      - name: Linux app layer
+        run: .venv/bin/python linux/tests/test_linux_app.py
+
+  build-windows:
+    name: Build VertexAIRouter.exe
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Create venv
+        shell: pwsh
+        run: uv venv .venv --python $env:PYTHON_VERSION
+      - name: Build
+        shell: pwsh
+        run: ./windows/build.ps1
+      - name: Check the exe and write its checksum
+        shell: pwsh
+        run: |
+          $exe = Get-Item dist/VertexAIRouter.exe
+          if ($exe.Length -lt 10MB) { throw "exe is only $($exe.Length) bytes" }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  VertexAIRouter.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          "{0:N1} MB  sha256 {1}" -f ($exe.Length / 1MB), $hash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VertexAIRouter-${{ github.sha }}
+          path: |
+            dist/VertexAIRouter.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Release
+    needs: build-windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VertexAIRouter-${{ github.sha }}
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.run_number }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          short="${SHA:0:7}"
+          tag="build-${RUN}-${short}"
+          subject="$(printf '%s' "$SUBJECT" | head -n1)"
+          {
+            echo "Automatic build of \`${short}\` on main: ${subject}"
+            echo
+            echo "Unsigned one-file Windows build; Windows SmartScreen may warn on first start."
+            echo "Check the download against SHA256SUMS.txt:"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+          gh release create "$tag" dist/VertexAIRouter.exe dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "Build ${RUN} (${short})" --notes-file notes.md --latest

@@ -1,0 +1,4 @@
+pyinstaller>=6.10
+# Tray icon (close to tray). The app runs without them, but then closing the window quits.
+pystray>=0.19
+Pillow>=10.0

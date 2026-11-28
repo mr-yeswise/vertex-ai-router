@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vertex AI Router
+GenericName=AI Router Settings
+Comment=Configure and run the local OpenAI-compatible Vertex AI (Gemini) router
+Exec=@BIN@/vertex-ai-router-gui
+Icon=io.github.mr_yeswise.VertexAIRouter
+Terminal=false
+Categories=Development;Network;Utility;
+Keywords=Gemini;Vertex;OpenAI;Router;Proxy;
+StartupWMClass=io.github.mr_yeswise.VertexAIRouter
