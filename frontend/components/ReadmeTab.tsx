@@ -141,7 +141,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>Direct Model Routing</strong>: Whatever Vertex AI model your agent requests (`gemini-2.5-flash`, `gemini-2.5-pro`, `text-embedding-004`) is routed directly to Vertex AI without changing models.</span>
+                  <span><strong>Direct Model Routing</strong>: Whatever Vertex AI model your agent requests (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-embedding-001`) is routed directly to Vertex AI without changing models.</span>
                 </li>
               </ul>
             </div>

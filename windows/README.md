@@ -4,9 +4,21 @@ One program, `VertexAIRouter.exe`, that runs the router and shows what it does. 
 
 The router (`main.py`) runs inside the app on a background thread, so the window sees every request and the real error behind a failed call. Settings use the same keys and checks as the Linux app (`linux/vertex_router_config.py`).
 
+The router's own documentation (settings, endpoints, troubleshooting) is in [`../README.md`](../README.md); this page covers the Windows app.
+
+## Download
+
+Every commit on `main` is built by CI (`.github/workflows/ci.yml`) and published as a GitHub release named `Build <n> (<sha>)` with `VertexAIRouter.exe` and `SHA256SUMS.txt`. The newest one is marked Latest.
+
+1. Download `VertexAIRouter.exe` from [Releases](https://github.com/mr-yeswise/vertex-ai-router/releases).
+2. Check it against `SHA256SUMS.txt` from the same release: `Get-FileHash .\VertexAIRouter.exe -Algorithm SHA256`.
+3. Run it. It is unsigned, so SmartScreen may warn on first start — *More info → Run anyway*.
+
+Pushes to other branches and PRs build the exe as a workflow artifact without releasing it. If no release is published yet, build it yourself (see [Build](#build)).
+
 ## Use
 
-Double-click `dist\VertexAIRouter.exe`. On first start the Settings tab opens. Fill it in, or use **Import .env…** to load an existing `.env`, then click **Save** and **Start**.
+Double-click `VertexAIRouter.exe`. On first start the Settings tab opens. Fill it in, or use **Import .env…** to load an existing `.env`, then click **Save** and **Start**.
 
 | Tab | What it is for |
 |---|---|
@@ -31,10 +43,6 @@ Only one copy runs at a time: starting the exe again brings the running window t
 | Window preferences | `%APPDATA%\VertexAIRouter\app.json` |
 
 The settings file is the same `KEY=value` format the router reads (`VERTEX_ROUTER_CONFIG`), so `python main.py` from a checkout can use it too.
-
-## Download
-
-Every commit on `main` is built by CI (`.github/workflows/ci.yml`) and published as a GitHub release named `Build <n> (<sha>)` with `VertexAIRouter.exe` and `SHA256SUMS.txt`. The newest one is marked Latest. Builds are unsigned, so SmartScreen may warn on first start. Pushes to other branches and PRs build the exe as a workflow artifact without releasing it.
 
 ## Build
 

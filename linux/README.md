@@ -7,6 +7,8 @@ A standalone desktop install of the router for Linux (built and tested on Fedora
 
 The router speaks the OpenAI API (`/v1/models`, `/v1/chat/completions`, `/v1/embeddings`). It sends requests to Gemini models on Vertex AI in your own Google Cloud project.
 
+The router itself — settings, endpoints, troubleshooting — is documented in [`../README.md`](../README.md); this page covers the Linux packaging.
+
 ## Install
 
 ```bash
@@ -49,7 +51,7 @@ Open **Vertex AI Router** from the app menu.
 ```
 Base URL:  http://127.0.0.1:8000/v1
 API key:   the generated router key
-Model:     gemini-3.5-flash   (or any gemini-* model your project can reach)
+Model:     gemini-2.5-flash   (or any gemini-* model your project can reach)
 ```
 
 ## Without the GUI
@@ -62,7 +64,7 @@ GCP_REGION=global
 ROUTER_HOST=127.0.0.1
 ROUTER_PORT=8000
 PROXY_API_KEY=<random, 24+ chars>
-DEFAULT_CHAT_MODEL=gemini-3.5-flash
+DEFAULT_CHAT_MODEL=gemini-2.5-flash
 DEFAULT_EMBEDDING_MODEL=gemini-embedding-001
 GOOGLE_APPLICATION_CREDENTIALS=        # empty = gcloud ADC, or the path to a key file
 ```

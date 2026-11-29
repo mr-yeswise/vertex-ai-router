@@ -84,8 +84,8 @@ export const VERTEX_MODEL_CATALOG: VertexModelInfo[] = [
     status: 'enabled',
   },
   {
-    id: 'text-embedding-004',
-    vertexResourceName: 'publishers/google/models/text-embedding-004',
+    id: 'gemini-embedding-001',
+    vertexResourceName: 'publishers/google/models/gemini-embedding-001',
     displayName: 'Vertex Text Embedding 004',
     publisher: 'Google',
     category: 'google',
@@ -218,7 +218,7 @@ export const VERTEX_MODEL_CATALOG: VertexModelInfo[] = [
 export function resolveModelName(requestedModel: string, isEmbedding = false): string {
   const clean = (requestedModel || '').trim();
   if (!clean) {
-    return isEmbedding ? 'text-embedding-004' : (runtimeConfig.model || 'gemini-2.5-flash');
+    return isEmbedding ? 'gemini-embedding-001' : (runtimeConfig.model || 'gemini-2.5-flash');
   }
   // Keep full Vertex publisher or custom endpoint paths intact
   if (clean.startsWith('publishers/') || clean.startsWith('projects/')) {

@@ -26,7 +26,7 @@ export const App: React.FC = () => {
     projectId: '',
     region: 'global',
     defaultChatModel: runtimeConfig.model || 'google/gemini-4-argon',
-    defaultEmbeddingModel: 'text-embedding-004',
+    defaultEmbeddingModel: 'gemini-embedding-001',
   });
 
   const checkLiveServerHealth = async () => {

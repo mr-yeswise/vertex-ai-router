@@ -53,7 +53,7 @@ export const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
   const allModels = [...customModels, ...VERTEX_MODEL_CATALOG];
 
   useEffect(() => {
-    if (selectedModel === 'text-embedding-004') {
+    if (selectedModel === 'gemini-embedding-001') {
       setPreset('embeddings');
     }
   }, [selectedModel]);
@@ -125,7 +125,7 @@ export const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
 
     if (preset === 'embeddings') {
       return {
-        model: 'text-embedding-004',
+        model: 'gemini-embedding-001',
         input: [userPrompt],
         dimensions: 256,
       };
@@ -149,13 +149,13 @@ export const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
   const handlePresetChange = (newPreset: EndpointPreset) => {
     setPreset(newPreset);
     if (newPreset === 'agent_tools') {
-      if (selectedModel === 'text-embedding-004') setSelectedModel('google/gemini-4-argon');
+      if (selectedModel === 'gemini-embedding-001') setSelectedModel('google/gemini-4-argon');
       setUserPrompt('What is the current weather in Munich in celsius? Also calculate compound interest on $10,000 at 6% (0.06) for 10 years.');
     } else if (newPreset === 'streaming') {
-      if (selectedModel === 'text-embedding-004') setSelectedModel('gemini-3.8-flash');
+      if (selectedModel === 'gemini-embedding-001') setSelectedModel('gemini-3.8-flash');
       setUserPrompt('Explain in 3 short bullet points how this FastAPI router discovers and routes to Google and third-party Vertex AI models.');
     } else if (newPreset === 'embeddings') {
-      setSelectedModel('text-embedding-004');
+      setSelectedModel('gemini-embedding-001');
       setUserPrompt('Google Cloud Vertex AI provides enterprise vector embeddings for agents.');
     }
   };
@@ -239,7 +239,7 @@ export const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
 
       if (preset === 'embeddings') {
         await new Promise(r => setTimeout(r, 240));
-        updateStep(3, 'success', 'text-embedding-004', 240);
+        updateStep(3, 'success', 'gemini-embedding-001', 240);
         updateStep(4, 'running');
         const dummyVec = Array.from({ length: 6 }, () => +(Math.random() * 0.1 - 0.05).toFixed(5));
         const embResult = {
@@ -251,7 +251,7 @@ export const PlaygroundTab: React.FC<PlaygroundTabProps> = ({
               embedding: [...dummyVec, '... (250 more float dimensions)'],
             },
           ],
-          model: 'text-embedding-004',
+          model: 'gemini-embedding-001',
           usage: { prompt_tokens: 14, total_tokens: 14 },
         };
         logMessage('success', 'POST /v1/embeddings Response', embResult);

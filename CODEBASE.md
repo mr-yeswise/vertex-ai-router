@@ -3,6 +3,8 @@
 Map of this repository for contributors: what each part does, how the pieces talk, and
 where a change belongs. For install steps see [`README.md`](README.md); for the desktop
 apps see [`linux/README.md`](linux/README.md) and [`windows/README.md`](windows/README.md).
+Working rules and the test commands are in [`CONTRIBUTING.md`](CONTRIBUTING.md); the
+security policy is [`SECURITY.md`](SECURITY.md).
 
 ## 1. What this is
 
@@ -131,9 +133,10 @@ React 19 + TypeScript + Vite, Tailwind from the CDN. Four tabs: `explorer`, `pla
   rewrites `aiplatform.googleapis.com` calls to `/api-proxy` with an `X-App-Proxy` header
   taken from `VITE_APP_PROXY_HEADER`.
 
-`services/translator.ts` holds the UI-side model catalog and the OpenAI↔GenAI translation
-used by the protocol inspector; `services/codeTemplates.ts` generates the exporter's
-files. `resources/router-server/config.ts` only provides the UI's default model.
+`services/translator.ts` holds the UI-side model catalog and the OpenAI→GenAI translation
+used by the playground and model explorer (`components/TranslatorTab.tsx` reuses it but is
+not mounted in `App.tsx`); `services/codeTemplates.ts` generates the exporter's files.
+`resources/router-server/config.ts` only provides the UI's default model.
 
 ## 6. Studio backend (`backend/server.js`, experimental)
 

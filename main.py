@@ -58,7 +58,7 @@ class RouterConfig:
     GCP_PROJECT_ID: str = os.getenv("GCP_PROJECT_ID", "")
     GCP_REGION: str = os.getenv("GCP_REGION", "global")
     DEFAULT_CHAT_MODEL: str = os.getenv("DEFAULT_CHAT_MODEL", "google/gemini-4-argon")
-    DEFAULT_EMBEDDING_MODEL: str = os.getenv("DEFAULT_EMBEDDING_MODEL", "text-embedding-004")
+    DEFAULT_EMBEDDING_MODEL: str = os.getenv("DEFAULT_EMBEDDING_MODEL", "gemini-embedding-001")
 
     # Upstream retries. Preview models run on Vertex's dynamic shared quota, where a 429 means
     # the shared pool is busy, not that the project quota is used up; a short backoff usually
