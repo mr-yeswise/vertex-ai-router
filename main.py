@@ -1,14 +1,13 @@
 """
-Multi-Publisher OpenAI-Compatible API Router & Model Explorer for Google Cloud Vertex AI
+OpenAI-Compatible API Router for Google Cloud Vertex AI (Gemini-only)
 Built with FastAPI and the unified google-genai SDK (vertexai=True).
 
 Features:
 1. Live Model Discovery (GET /v1/models): Queries your GCP project dynamically via
-   genai_client.models.list() AND exposes Vertex AI Model Garden & Next-Gen models
-   (google/gemini-4-argon, gemini-3.8-flash, gemini-3.8-pro, gemini-2.5-flash,
-   Anthropic Claude, Meta Llama, Mistral AI, Cohere, and Custom Endpoints).
-2. Direct Multi-Publisher Routing: Routes ANY model ID directly to Vertex AI without
-   blocking experimental or preview model names.
+   genai_client.models.list() for Gemini models and merges them with a curated Gemini
+   catalog (google/gemini-4-argon, gemini-3.8-flash, gemini-3.5-flash, gemini-2.5-flash, ...).
+2. Gemini-only Routing: Resolves Gemini model IDs to Vertex AI and rejects partner
+   Model Garden models and custom endpoints with HTTP 400 model_not_allowed.
 """
 
 import asyncio
@@ -16,6 +15,7 @@ import json
 import logging
 import os
 import random
+import re
 import secrets
 import time
 import uuid
@@ -69,16 +69,24 @@ class RouterConfig:
     # Retry-After sent to the client when the router gives up on a 429.
     RETRY_AFTER_SECONDS: int = int(os.getenv("VERTEX_RETRY_AFTER", "5"))
 
-    # Curated catalog of Google (including Gemini 4 Argon & 3.8 Flash) + Third-Party Model Garden Models
-    # Combined with live project discovery in GET /v1/models
+    # Curated catalog of Google Gemini models, combined with live project discovery in GET /v1/models.
     PARTNER_AND_FOUNDATION_MODELS: List[Dict[str, str]] = [
         {"id": "google/gemini-4-argon", "owned_by": "google-vertex-ai", "publisher": "Google"},
         {"id": "gemini-3.8-flash", "owned_by": "google-vertex-ai", "publisher": "Google"},
-        {"id": "gemini-3.8-pro", "owned_by": "google-vertex-ai", "publisher": "Google"},
+        {"id": "gemini-3.5-flash", "owned_by": "google-vertex-ai", "publisher": "Google"},
         {"id": "gemini-2.5-flash", "owned_by": "google-vertex-ai", "publisher": "Google"},
         {"id": "gemini-2.5-pro", "owned_by": "google-vertex-ai", "publisher": "Google"},
         {"id": "gemini-2.0-flash", "owned_by": "google-vertex-ai", "publisher": "Google"},
         {"id": "gemini-embedding-001", "owned_by": "google-vertex-ai", "publisher": "Google"},
+    ]
+
+    CORS_ORIGINS: List[str] = [
+        o.strip()
+        for o in os.getenv(
+            "ROUTER_CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
+        ).split(",")
+        if o.strip()
     ]
 
 
@@ -114,17 +122,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Vertex AI & Third-Party Model Garden OpenAI Router",
+    title="Vertex AI Gemini OpenAI Router",
     version="1.3.0",
     lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=config.CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 security_scheme = HTTPBearer(auto_error=False)
@@ -377,8 +385,11 @@ class ModelCard(BaseModel):
 # =====================================================================
 # Multi-Publisher Model Routing & Discovery
 # =====================================================================
+_GEMINI_SLUG_RE = re.compile(r"^gemini-[a-z0-9._-]+$", re.IGNORECASE)
+
+
 def _is_gemini(slug: str) -> bool:
-    return slug.lower().startswith("gemini-")
+    return bool(_GEMINI_SLUG_RE.fullmatch(slug)) and ".." not in slug
 
 
 def resolve_vertex_publisher_model(requested_model: str, is_embedding: bool = False) -> str:
@@ -578,14 +589,56 @@ def build_genai_contents(messages: List[ChatMessage]) -> tuple[Optional[str], Li
 # =====================================================================
 # FastAPI Router Endpoints
 # =====================================================================
+def build_tool_config(tool_choice: Any) -> Optional[types.ToolConfig]:
+    if tool_choice is None:
+        return None
+    if isinstance(tool_choice, str):
+        choice = tool_choice.lower()
+        if choice == "none":
+            return types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.NONE)
+            )
+        if choice == "auto":
+            return types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.AUTO)
+            )
+        if choice == "required":
+            return types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.ANY)
+            )
+    elif isinstance(tool_choice, dict):
+        fn_name = (tool_choice.get("function") or {}).get("name")
+        if fn_name:
+            return types.ToolConfig(
+                function_calling_config=types.FunctionCallingConfig(
+                    mode=types.FunctionCallingConfigMode.ANY,
+                    allowed_function_names=[fn_name],
+                )
+            )
+    return None
+
+
+def map_finish_reason(
+    candidate: Any, has_tool_calls: bool
+) -> Literal["stop", "length", "tool_calls", "content_filter"]:
+    if has_tool_calls:
+        return "tool_calls"
+    raw = str(getattr(candidate, "finish_reason", "") or "").upper()
+    if "MAX_TOKENS" in raw:
+        return "length"
+    if any(tag in raw for tag in ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII")):
+        return "content_filter"
+    return "stop"
+
+
 @app.get("/health")
 async def health():
     return {"status": "healthy", "project": config.GCP_PROJECT_ID, "region": config.GCP_REGION}
 
 
 @app.get("/v1/models", dependencies=[Depends(verify_api_key)])
-async def list_models(publisher: Optional[str] = Query(None, description="Filter by publisher (google, anthropic, meta, mistralai, cohere)")):
-    models = discover_project_models()
+async def list_models(publisher: Optional[str] = Query(None, description="Filter by publisher (google)")):
+    models = await asyncio.to_thread(discover_project_models)
     if publisher:
         models = [m for m in models if (m.publisher or "").lower() == publisher.lower()]
     return {"object": "list", "data": models}
@@ -614,12 +667,15 @@ async def chat_completions(req: ChatCompletionRequest):
         ]
         genai_tools = [types.Tool(function_declarations=decls)]
 
+    tool_config = build_tool_config(req.tool_choice) if (req.tools or req.tool_choice == "none") else None
+
     gen_config = types.GenerateContentConfig(
         system_instruction=system_instruction,
         temperature=req.temperature,
         top_p=req.top_p,
         max_output_tokens=req.max_completion_tokens or req.max_tokens,
         tools=genai_tools,
+        tool_config=tool_config,
         response_mime_type="application/json" if req.response_format and req.response_format.get("type") == "json_object" else None,
     )
 
@@ -659,6 +715,7 @@ async def chat_completions(req: ChatCompletionRequest):
 
             tool_idx = 0
             last_meta = None
+            last_candidate = None
             chunks = all_chunks()
             while True:
                 try:
@@ -676,6 +733,7 @@ async def chat_completions(req: ChatCompletionRequest):
                 candidates = getattr(chunk, "candidates", None) or []
                 if not candidates:
                     continue
+                last_candidate = candidates[0]
                 parts = getattr(candidates[0].content, "parts", None) or []
                 for p in parts:
                     if getattr(p, "text", None):
@@ -716,7 +774,11 @@ async def chat_completions(req: ChatCompletionRequest):
                 id=comp_id,
                 created=created_ts,
                 model=req.model,
-                choices=[ChatCompletionChunkChoice(index=0, delta=DeltaMessage(), finish_reason="tool_calls" if tool_idx else "stop")],
+                choices=[ChatCompletionChunkChoice(
+                    index=0,
+                    delta=DeltaMessage(),
+                    finish_reason=map_finish_reason(last_candidate, bool(tool_idx)),
+                )],
             )
             yield f"data: {final_c.model_dump_json(exclude_none=True)}\n\n"
             # OpenAI semantics: usage chunk (empty choices) only when stream_options.include_usage is set.
@@ -775,7 +837,7 @@ async def chat_completions(req: ChatCompletionRequest):
             ChatCompletionChoice(
                 index=0,
                 message=msg,
-                finish_reason="tool_calls" if tool_calls else "stop",
+                finish_reason=map_finish_reason(candidates[0] if candidates else None, bool(tool_calls)),
             )
         ],
         usage=usage_from_metadata(getattr(res, "usage_metadata", None)),

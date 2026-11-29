@@ -51,7 +51,7 @@ def gcloud_binary() -> str | None:
 
 # Offered in the model pickers when the router cannot list live models (not running /
 # no credentials). The router is Gemini-only, so only gemini-* ids belong here.
-FALLBACK_CHAT_MODELS = ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.8-pro",
+FALLBACK_CHAT_MODELS = ["gemini-4-argon", "gemini-3.8-flash", "gemini-3.5-flash",
                         "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]
 FALLBACK_EMBEDDING_MODELS = ["gemini-embedding-001"]
 

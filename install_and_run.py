@@ -71,7 +71,12 @@ def fetch(repo: str, dest: Path) -> None:
         except OSError as exc:
             fail(f"download failed: {exc}")
         with zipfile.ZipFile(archive) as zf:
-            zf.extractall(tmp)
+            tmp_root = Path(tmp).resolve()
+            for member in zf.infolist():
+                target = (tmp_root / member.filename).resolve()
+                if not target.is_relative_to(tmp_root):
+                    fail(f"unsafe path in downloaded archive: {member.filename}")
+            zf.extractall(tmp_root)
         roots = [p for p in Path(tmp).iterdir() if p.is_dir()]
         if not roots:
             fail("downloaded archive is empty")
@@ -129,10 +134,12 @@ def write_env_value(env_file: Path, name: str, value: str) -> None:
 
 def prepare_env(dest: Path) -> dict[str, str]:
     env_file = dest / ".env"
+    created = False
     if env_file.is_file():
         log(f"{env_file} already exists - leaving it untouched")
     elif (dest / ".env.example").is_file():
         shutil.copyfile(dest / ".env.example", env_file)
+        created = True
         log(f"created {env_file} from .env.example")
     else:
         fail("no .env.example in the download; cannot create .env")
@@ -141,6 +148,8 @@ def prepare_env(dest: Path) -> dict[str, str]:
         write_env_value(env_file, "PROXY_API_KEY", secrets.token_urlsafe(32))
         values["PROXY_API_KEY"] = "generated"
         log(f"wrote a random PROXY_API_KEY into {env_file} (the value is not printed)")
+    if created and os.name != "nt":
+        os.chmod(env_file, 0o600)
     return values
 
 

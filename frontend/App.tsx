@@ -3,21 +3,18 @@ import { Navbar } from './components/Navbar';
 import { ConfigBar } from './components/ConfigBar';
 import { ModelExplorerTab } from './components/ModelExplorerTab';
 import { PlaygroundTab } from './components/PlaygroundTab';
-import { CodeExporterTab } from './components/CodeExporterTab';
 import { ReadmeTab } from './components/ReadmeTab';
 import { AiCopilotDrawer } from './components/AiCopilotDrawer';
-import { PersonalSetupModal } from './components/PersonalSetupModal';
 import { ExecutionMode, ProxySettings, VertexModelInfo } from './types';
 import { runtimeConfig } from './resources/router-server/config';
-import { Cloud, Laptop, HelpCircle, Download } from 'lucide-react';
+import { Cloud, Laptop, HelpCircle, Terminal } from 'lucide-react';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'explorer' | 'playground' | 'exporter' | 'readme'>('explorer');
+  const [activeTab, setActiveTab] = useState<'explorer' | 'playground' | 'readme'>('explorer');
   const [executionMode, setExecutionMode] = useState<ExecutionMode>('cloud_gemini');
   const [selectedModel, setSelectedModel] = useState<string>(runtimeConfig.model || 'google/gemini-4-argon');
   const [customModels, setCustomModels] = useState<VertexModelInfo[]>([]);
   const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
-  const [isPersonalSetupOpen, setIsPersonalSetupOpen] = useState<boolean>(false);
   const [liveStatus, setLiveStatus] = useState<'online' | 'offline' | 'checking'>('offline');
 
   const [settings, setSettings] = useState<ProxySettings>({
@@ -69,7 +66,6 @@ export const App: React.FC = () => {
         isCopilotOpen={isCopilotOpen}
         setIsCopilotOpen={setIsCopilotOpen}
         liveStatus={liveStatus}
-        onOpenPersonalSetup={() => setIsPersonalSetupOpen(true)}
       />
 
       <main className="max-w-7xl w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-5">
@@ -80,7 +76,7 @@ export const App: React.FC = () => {
               <div className="flex items-center gap-2 text-blue-300">
                 <Cloud className="w-4 h-4 text-blue-400 shrink-0" />
                 <span>
-                  <strong>Active Routed Model: <code className="text-emerald-400 font-mono">{selectedModel}</code></strong> — Supports <code className="text-slate-200">google/gemini-4-argon</code>, <code className="text-slate-200">gemini-3.8-flash</code>, Gemini 2.5, and Third-Party Partner models.
+                  <strong>Active Routed Model: <code className="text-emerald-400 font-mono">{selectedModel}</code></strong> — Gemini-only on Vertex AI (<code className="text-slate-200">google/gemini-4-argon</code>, <code className="text-slate-200">gemini-3.8-flash</code>, Gemini 3.5 / 2.5).
                 </span>
               </div>
             ) : (
@@ -102,11 +98,11 @@ export const App: React.FC = () => {
               <span>Cloud vs Local Explained</span>
             </button>
             <button
-              onClick={() => setIsPersonalSetupOpen(true)}
+              onClick={() => setActiveTab('readme')}
               className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold flex items-center gap-1.5 transition"
             >
-              <Download className="w-3.5 h-3.5" />
-              <span>Run on My Computer</span>
+              <Terminal className="w-3.5 h-3.5" />
+              <span>Local Install Guide</span>
             </button>
           </div>
         </div>
@@ -139,16 +135,8 @@ export const App: React.FC = () => {
           />
         )}
 
-        {activeTab === 'exporter' && (
-          <CodeExporterTab
-            settings={settings}
-            onOpenPersonalSetup={() => setIsPersonalSetupOpen(true)}
-          />
-        )}
-
         {activeTab === 'readme' && (
           <ReadmeTab
-            settings={settings}
             executionMode={executionMode}
             setExecutionMode={(mode) => {
               setExecutionMode(mode);
@@ -162,12 +150,6 @@ export const App: React.FC = () => {
       <AiCopilotDrawer
         isOpen={isCopilotOpen}
         onClose={() => setIsCopilotOpen(false)}
-      />
-
-      <PersonalSetupModal
-        isOpen={isPersonalSetupOpen}
-        onClose={() => setIsPersonalSetupOpen(false)}
-        settings={settings}
       />
     </div>
   );

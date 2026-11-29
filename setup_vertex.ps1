@@ -202,7 +202,8 @@ elseif ($Apply) {
 # ---------------------------------------------------------------------------
 Step "9. smoke test (Vertex OpenAI-compat endpoint, $Model)"
 if ($tok) {
-  $uri  = "https://aiplatform.googleapis.com/v1/projects/$ProjectId/locations/$Region/endpoints/openapi/chat/completions"
+  $apiHost = if ($Region -eq "global") { "aiplatform.googleapis.com" } else { "$Region-aiplatform.googleapis.com" }
+  $uri  = "https://$apiHost/v1/projects/$ProjectId/locations/$Region/endpoints/openapi/chat/completions"
   $body = @{ model = $Model; messages = @(@{ role = "user"; content = "Reply with: VERTEX_OK" }) } | ConvertTo-Json -Depth 5
   try {
     $r = Invoke-RestMethod -Method Post -Uri $uri -Headers @{ Authorization = "Bearer $tok" } -ContentType "application/json" -Body $body

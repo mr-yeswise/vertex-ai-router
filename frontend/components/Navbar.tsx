@@ -2,10 +2,8 @@ import React from 'react';
 import { 
   Network, 
   Terminal, 
-  FileCode, 
   Sparkles,
   BookOpen,
-  Download,
   Cloud,
   Laptop,
   Compass
@@ -13,14 +11,13 @@ import {
 import { ExecutionMode } from '../types';
 
 interface NavbarProps {
-  activeTab: 'explorer' | 'playground' | 'exporter' | 'readme';
-  setActiveTab: (tab: 'explorer' | 'playground' | 'exporter' | 'readme') => void;
+  activeTab: 'explorer' | 'playground' | 'readme';
+  setActiveTab: (tab: 'explorer' | 'playground' | 'readme') => void;
   executionMode: ExecutionMode;
   setExecutionMode: (mode: ExecutionMode) => void;
   isCopilotOpen: boolean;
   setIsCopilotOpen: (open: boolean) => void;
   liveStatus: 'online' | 'offline' | 'checking';
-  onOpenPersonalSetup: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -30,7 +27,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   setExecutionMode,
   isCopilotOpen,
   setIsCopilotOpen,
-  onOpenPersonalSetup,
 }) => {
   return (
     <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
@@ -43,14 +39,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-bold text-base sm:text-lg tracking-tight text-white">
-                Vertex AI & Partner Model Garden Router
+                Vertex AI Gemini Router Studio
               </h1>
               <span className="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 font-mono">
-                FastAPI + Multi-Publisher
+                FastAPI + Vertex AI
               </span>
             </div>
             <p className="text-xs text-slate-400 hidden sm:block">
-              Explore & route OpenAI SDK requests to Google Gemini, Anthropic Claude, Meta Llama, Mistral & Custom Endpoints
+              Explore & route OpenAI SDK requests to Google Gemini models on your Vertex AI project
             </p>
           </div>
         </div>
@@ -83,11 +79,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           <button
-            onClick={onOpenPersonalSetup}
+            onClick={() => setActiveTab('readme')}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shadow"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download 1-Click Router</span>
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Local Install Guide</span>
           </button>
 
           <button
@@ -131,18 +127,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </button>
 
         <button
-          onClick={() => setActiveTab('exporter')}
-          className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 flex items-center gap-2 transition ${
-            activeTab === 'exporter'
-              ? 'border-blue-500 text-blue-400 bg-slate-850/70 font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <FileCode className="w-4 h-4" />
-          <span>3. Get Python Router Code & README</span>
-        </button>
-
-        <button
           onClick={() => setActiveTab('readme')}
           className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-t-lg border-b-2 flex items-center gap-2 transition ${
             activeTab === 'readme'
@@ -151,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          <span>4. Cloud vs Local Guide</span>
+          <span>3. Local Install Guide</span>
         </button>
       </div>
     </header>

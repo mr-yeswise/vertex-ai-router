@@ -22,7 +22,7 @@ request that triggers it, the version or commit, and your OS and Python version.
   the documented settings file, the environment, or the caller's own request.
 - Getting a request routed to a host outside Vertex AI, or the Studio proxy (`backend/`)
   reaching a host outside its SSRF allow-list.
-- Bypassing the bearer check on `/v1/*`, or the `X-App-Proxy` check on `/api-proxy`.
+- Bypassing the bearer check on `/v1/*`, or the `X-App-Proxy` / WebSocket auth check on `/api-proxy` and `/ws-proxy`.
 - A path where a key ends up in a log, an error body, or a git-committed file.
 
 ## Operator responsibilities

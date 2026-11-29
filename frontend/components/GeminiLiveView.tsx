@@ -11,7 +11,7 @@ export const GeminiLiveView: React.FC = () => {
       (import.meta as any).env?.VITE_BACKEND_WS_URL ||
       ((import.meta as any).env?.VITE_BACKEND_URL
         ? (import.meta as any).env.VITE_BACKEND_URL.replace(/^http/, 'ws') + '/ws/gemini-live'
-        : 'ws://localhost:3001/ws/gemini-live');
+        : 'wss://aiplatform.googleapis.com//ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent');
 
     try {
       const socket = new WebSocket(wsUrl);

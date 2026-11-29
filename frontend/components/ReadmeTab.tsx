@@ -1,62 +1,53 @@
 import React, { useState } from 'react';
-import { 
-  Cloud, 
-  Laptop, 
-  BookOpen, 
-  Download, 
-  Copy, 
-  Check, 
-  ArrowRight, 
+import {
+  Cloud,
+  Laptop,
+  BookOpen,
+  Copy,
+  Check,
+  ArrowRight,
   CheckCircle2,
   HelpCircle,
-  FileCode,
-  Server
+  Terminal,
 } from 'lucide-react';
-import { ExecutionMode, ProxySettings } from '../types';
-import { generateReadme, generateSingleFileInstaller } from '../services/codeTemplates';
+import { ExecutionMode } from '../types';
 
 interface ReadmeTabProps {
-  settings: ProxySettings;
   executionMode: ExecutionMode;
   setExecutionMode: (mode: ExecutionMode) => void;
   onGoToSandbox: () => void;
 }
 
+const LOCAL_INSTALL_GUIDE = `# Local Setup (Loopback Only)
+
+1. Bootstrap with install_and_run.py (Linux / macOS / Windows):
+   curl -fsSLO https://raw.githubusercontent.com/mr-yeswise/vertex-ai-router/main/install_and_run.py
+   python3 install_and_run.py
+
+2. Authenticate with Google Cloud ADC and set GCP_PROJECT_ID in .env:
+   gcloud auth application-default login
+   # Edit vertex-ai-router/.env -> set GCP_PROJECT_ID=your-project-id
+
+3. Start the FastAPI router bound to loopback (127.0.0.1:8000):
+   cd vertex-ai-router
+   python3 install_and_run.py --run
+   # Or manually:
+   .venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
+
+Desktop apps:
+- Windows: download VertexAIRouter.exe from GitHub Releases (verify SHA256SUMS.txt)
+- Linux:   run linux/install.sh (systemd user service + GTK4 settings UI)`;
+
 export const ReadmeTab: React.FC<ReadmeTabProps> = ({
-  settings,
-  executionMode,
   setExecutionMode,
   onGoToSandbox,
 }) => {
-  const [copiedReadme, setCopiedReadme] = useState(false);
+  const [copiedGuide, setCopiedGuide] = useState(false);
 
-  const readmeText = generateReadme(settings);
-
-  const copyReadme = () => {
-    navigator.clipboard.writeText(readmeText);
-    setCopiedReadme(true);
-    setTimeout(() => setCopiedReadme(false), 1800);
-  };
-
-  const downloadReadme = () => {
-    const blob = new Blob([readmeText], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'README.md';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const downloadSingleInstaller = () => {
-    const script = generateSingleFileInstaller(settings);
-    const blob = new Blob([script], { type: 'text/x-python;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'single_file_router.py';
-    a.click();
-    URL.revokeObjectURL(url);
+  const copyGuide = () => {
+    navigator.clipboard.writeText(LOCAL_INSTALL_GUIDE);
+    setCopiedGuide(true);
+    setTimeout(() => setCopiedGuide(false), 1800);
   };
 
   return (
@@ -66,15 +57,15 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({
         <div className="border-b border-slate-800 pb-3">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <HelpCircle className="w-5 h-5 text-blue-400" />
-            <span>Where is this running right now? (Cloud Preview vs. Your Computer)</span>
+            <span>Where is this running right now? (Studio Proxy vs. Local Router)</span>
           </h2>
           <p className="text-xs text-slate-300 mt-1">
-            Here is the exact breakdown of what is running in the cloud right now versus what runs on your computer:
+            Here is the exact breakdown of the Studio preview mode versus running the FastAPI router directly on your computer:
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Box 1: Right here in the chat preview */}
+          {/* Box 1: Studio preview */}
           <div className="p-4 rounded-xl bg-blue-950/20 border border-blue-500/40 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
@@ -82,23 +73,23 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({
                   <Cloud className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">1. This Visual App (Hosted in Cloud Preview)</h3>
-                  <span className="text-[11px] text-blue-300 font-mono">Runs right here next to the chat</span>
+                  <h3 className="text-sm font-bold text-white">1. Studio Backend Mode (Experimental)</h3>
+                  <span className="text-[11px] text-blue-300 font-mono">http://127.0.0.1:5000 (/api-proxy, /ws-proxy)</span>
                 </div>
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed mt-2">
-                The visual interface you are clicking on right now is hosted inside <strong>Google Cloud's web preview</strong> in your browser.
+                In <strong>Cloud Preview Test</strong> mode, the Vite dev server forwards requests to the local Node/Express proxy in <code className="text-blue-300">backend/</code>, which authenticates with your ADC credentials and calls <code className="text-blue-300">aiplatform.googleapis.com</code>.
               </p>
 
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
-                  <span>When set to <strong>Cloud Preview Mode</strong>, clicking "Send Request" calls Vertex AI directly from this preview window so you can test your router immediately.</span>
+                  <span>Requires <code className="text-slate-200">PROXY_HEADER</code> (32+ chars) and matching <code className="text-slate-200">VITE_APP_PROXY_HEADER</code>.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
-                  <span>It also generates your custom Python FastAPI files (`main.py`, `.env`, `README.md`).</span>
+                  <span>Bound to <code className="text-slate-200">127.0.0.1:5000</code> by default.</span>
                 </li>
               </ul>
             </div>
@@ -111,7 +102,7 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({
                 }}
                 className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition"
               >
-                <span>Test in Cloud Preview Now</span>
+                <span>Test in Studio Sandbox</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -125,74 +116,67 @@ export const ReadmeTab: React.FC<ReadmeTabProps> = ({
                   <Laptop className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">2. Your FastAPI Server (Runs on Your Computer)</h3>
+                  <h3 className="text-sm font-bold text-white">2. FastAPI Router (main.py)</h3>
                   <span className="text-[11px] text-emerald-300 font-mono">http://127.0.0.1:8000/v1</span>
                 </div>
               </div>
 
               <p className="text-xs text-slate-300 leading-relaxed mt-2">
-                To connect your own Python agents or external apps, you download <code className="text-emerald-300">main.py</code> and run it in your computer's terminal.
+                To connect OpenAI SDK clients or agents, run <code className="text-emerald-300">main.py</code> locally using <code className="text-emerald-300">install_and_run.py</code> or the Windows/Linux desktop apps.
               </p>
 
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>Opens <code className="text-white">http://127.0.0.1:8000/v1</code> on your machine.</span>
+                  <span>Binds to <code className="text-white">127.0.0.1:8000</code> by default with Bearer key validation (<code className="text-white">PROXY_API_KEY</code>).</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                  <span><strong>Direct Model Routing</strong>: Whatever Vertex AI model your agent requests (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-embedding-001`) is routed directly to Vertex AI without changing models.</span>
+                  <span><strong>Gemini-only routing</strong>: accepts <code className="text-white">gemini-*</code> models and refuses partner/custom endpoints with HTTP 400.</span>
                 </li>
               </ul>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+            <div className="mt-4 pt-3 border-t border-slate-800/80 flex justify-end">
               <button
-                onClick={downloadSingleInstaller}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow"
+                onClick={() => {
+                  setExecutionMode('live_fastapi');
+                  onGoToSandbox();
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 transition"
               >
-                <FileCode className="w-3.5 h-3.5" />
-                <span>Download 1-File Router Bundle (single_file_router.py)</span>
+                <Terminal className="w-3.5 h-3.5" />
+                <span>Use Local FastAPI Mode</span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Full README.md File Viewer */}
+      {/* Loopback Install Commands */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
           <div className="flex items-center gap-2.5">
             <BookOpen className="w-5 h-5 text-blue-400" />
             <div>
-              <h2 className="text-base font-bold text-white">README.md (Included in Your Download)</h2>
+              <h2 className="text-base font-bold text-white">Local Install & Run Commands</h2>
               <p className="text-xs text-slate-400">
-                Step-by-step instructions for running your Vertex AI Agent Platform Router locally.
+                Uses the repository bootstrapper (<code className="text-slate-300">install_and_run.py</code>) and binds to loopback (<code className="text-slate-300">127.0.0.1</code>).
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={copyReadme}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition"
-            >
-              {copiedReadme ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedReadme ? 'Copied README.md!' : 'Copy README.md'}</span>
-            </button>
-
-            <button
-              onClick={downloadReadme}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition shadow"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Download README.md</span>
-            </button>
-          </div>
+          <button
+            onClick={copyGuide}
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center gap-1.5 transition"
+          >
+            {copiedGuide ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedGuide ? 'Copied!' : 'Copy Commands'}</span>
+          </button>
         </div>
 
-        <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-200 font-mono overflow-auto max-h-[500px] whitespace-pre-wrap leading-relaxed">
-          {readmeText}
+        <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-200 font-mono overflow-auto whitespace-pre-wrap leading-relaxed">
+          {LOCAL_INSTALL_GUIDE}
         </pre>
       </div>
     </div>

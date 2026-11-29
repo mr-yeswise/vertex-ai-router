@@ -134,6 +134,7 @@ Optional:
 | `DEFAULT_EMBEDDING_MODEL` | `gemini-embedding-001` | Fallback when an embeddings request sends an empty `model`. The Gemini-only rule still applies, so set it to a `gemini-*` id such as `gemini-embedding-001`. |
 | `ROUTER_HOST` | `127.0.0.1` | Bind address (`python main.py` only). |
 | `ROUTER_PORT` | `8000` | Port (`python main.py` only). |
+| `ROUTER_CORS_ORIGINS` | local dev ports | Comma-separated origins allowed by CORS (`allow_credentials=false`). |
 | `VERTEX_RETRY_ATTEMPTS` | `4` | Total tries per request (`1` disables retries). |
 | `VERTEX_RETRY_BASE_DELAY` | `1.0` | First backoff delay, seconds. |
 | `VERTEX_RETRY_MAX_DELAY` | `8.0` | Backoff ceiling, seconds. |
@@ -227,10 +228,9 @@ PROXY_API_KEY=... python test_agent.py
 
 ### Router Studio (optional)
 
-`frontend/` is a React + Vite companion UI (model explorer, playground, OpenAI-to-GenAI
-request inspector, code exporter, install docs tab); `backend/` is an experimental
-Node/Express proxy used only by the UI's `cloud_gemini` mode. Neither is needed to run the
-router.
+`frontend/` is a React + Vite companion UI (model explorer, playground, install docs tab);
+`backend/` is an experimental Node/Express proxy used only by the UI's `cloud_gemini` mode.
+Neither is needed to run the router.
 
 ```bash
 npm install                            # repository root: frontend + backend workspaces
@@ -240,9 +240,11 @@ npm start --prefix backend             # http://127.0.0.1:5000
 npm run dev --prefix frontend          # Vite dev server, proxies /api-proxy and /ws-proxy to :5000
 ```
 
-`PROXY_HEADER` must equal `VITE_APP_PROXY_HEADER`, the `X-App-Proxy` value the browser shim
-sends. The Live view needs `VITE_BACKEND_WS_URL` (`ws://localhost:5000/ws-proxy`); its
-built-in fallback points elsewhere and will not connect.
+`PROXY_HEADER` must equal `VITE_APP_PROXY_HEADER`, which authenticates both `/api-proxy`
+(`X-App-Proxy`) and `/ws-proxy` (`Sec-WebSocket-Protocol: vertex-proxy-auth.<token>`).
+Requests forward to public `*.aiplatform.googleapis.com` endpoints. The Live view needs
+`VITE_BACKEND_WS_URL` (`ws://localhost:5000/ws-proxy`) or uses the default Vertex Live URL
+intercepted by the browser shim.
 
 ## Troubleshooting
 
@@ -332,4 +334,4 @@ Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT — see [`LICENSE`](LICENSE). Third-party notices (Apache 2.0 for the optional Studio proxy files) are in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).

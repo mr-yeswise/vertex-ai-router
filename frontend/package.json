@@ -9,15 +9,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "react": "latest",
-    "react-dom": "latest",
-    "@google/genai": "latest",
-    "lucide-react": "latest"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@google/genai": "^2.29.1",
+    "lucide-react": "^1.57.0"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "@vitejs/plugin-react": "latest",
-    "typescript": "latest",
-    "vite": "latest"
+    "@types/node": "^25.9.9",
+    "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
   }
 }

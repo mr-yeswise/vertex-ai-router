@@ -16,6 +16,7 @@ import logging
 import logging.handlers
 import os
 import queue
+import shutil
 import socket
 import subprocess
 import sys
@@ -24,6 +25,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
@@ -43,7 +45,10 @@ APP_DIR.mkdir(parents=True, exist_ok=True)
 
 # A windowed exe has no console: give stdout/stderr somewhere to go before anything logs.
 if sys.stdout is None or sys.stderr is None:
-    _sink = open(APP_DIR / "console.log", "a", encoding="utf-8", buffering=1)
+    _console_log = APP_DIR / "console.log"
+    if _console_log.is_file() and _console_log.stat().st_size > 2_000_000:
+        _console_log.write_text("", encoding="utf-8")
+    _sink = open(_console_log, "a", encoding="utf-8", buffering=1)
     sys.stdout = sys.stdout or _sink
     sys.stderr = sys.stderr or _sink
 
@@ -102,12 +107,14 @@ def credential_summary(s: "vrc.RouterSettings") -> str:
     kind = info.get("type", "unknown")
     who = info.get("client_email") or ""
     if not who:
-        try:
-            out = subprocess.run(["gcloud", "config", "get-value", "account"], capture_output=True, text=True,
-                                 timeout=15, shell=True, creationflags=NO_WINDOW)
-            who = out.stdout.strip().splitlines()[-1] if out.stdout.strip() else ""
-        except (OSError, subprocess.SubprocessError):
-            who = ""
+        g = shutil.which("gcloud")
+        if g:
+            try:
+                out = subprocess.run([g, "config", "get-value", "account"], capture_output=True, text=True,
+                                     timeout=15, creationflags=NO_WINDOW)
+                who = out.stdout.strip().splitlines()[-1] if out.stdout.strip() else ""
+            except (OSError, subprocess.SubprocessError):
+                who = ""
     quota = info.get("quota_project_id")
     parts = [f"gcloud login ({kind})", who or "account not shown (gcloud CLI not found)"]
     if quota:
@@ -389,7 +396,10 @@ def build_ui(instance=True, start_hidden: bool = False):
     prefs = load_prefs()
     settings = vrc.load(CONFIG)
     stats = {"requests": 0, "errors": 0}
-    requests: list[dict] = []
+    MAX_REQUESTS = 500
+    req_by_id: dict[str, dict] = {}
+    req_order: deque[str] = deque()
+    req_seq = [0]
 
     win = tk.Tk()
     win.title("Vertex AI Router")
@@ -528,7 +538,7 @@ def build_ui(instance=True, start_hidden: bool = False):
     ttk.Label(req_top, textvariable=req_count).pack(side="left")
     only_err = tk.BooleanVar(value=False)
     ttk.Checkbutton(req_top, text="Only errors", variable=only_err, command=lambda: redraw_requests()).pack(side="right")
-    ttk.Button(req_top, text="Clear", command=lambda: (requests.clear(), stats.update(requests=0, errors=0), redraw_requests())).pack(side="right", padx=8)
+    ttk.Button(req_top, text="Clear", command=lambda: (req_by_id.clear(), req_order.clear(), stats.update(requests=0, errors=0), redraw_requests())).pack(side="right", padx=8)
     pane = ttk.PanedWindow(t_req, orient="vertical")
     pane.pack(fill="both", expand=True)
     cols = ("time", "method", "path", "model", "status", "ms", "stream")
@@ -550,19 +560,22 @@ def build_ui(instance=True, start_hidden: bool = False):
 
     def redraw_requests():
         tree.delete(*tree.get_children())
-        for i, ev in enumerate(requests):
+        for iid in req_order:
+            ev = req_by_id[iid]
             if only_err.get() and ev["status"] < 400:
                 continue
             tag = "err" if ev["status"] >= 500 or ev.get("error") else "warn" if ev["status"] >= 400 else ""
-            tree.insert("", 0, iid=str(i), tags=(tag,), values=(ev["ts"], ev["method"], ev["path"], ev.get("model", ""),
-                                                                ev["status"], ev["ms"], "yes" if ev.get("stream") else ""))
+            tree.insert("", 0, iid=iid, tags=(tag,), values=(ev["ts"], ev["method"], ev["path"], ev.get("model", ""),
+                                                            ev["status"], ev["ms"], "yes" if ev.get("stream") else ""))
         req_count.set(f"{stats['requests']} requests · {stats['errors']} errors" if stats["requests"] else "No requests yet")
 
     def on_select(_=None):
         sel = tree.selection()
         if not sel:
             return
-        ev = requests[int(sel[0])]
+        ev = req_by_id.get(sel[0])
+        if ev is None:
+            return
         det.delete("1.0", "end")
         det.insert("end", json.dumps(ev, indent=2, ensure_ascii=False))
 
@@ -570,7 +583,9 @@ def build_ui(instance=True, start_hidden: bool = False):
         sel = tree.selection()
         if not sel:
             return
-        ev = requests[int(sel[0])]
+        ev = req_by_id.get(sel[0])
+        if ev is None:
+            return
         url = base_url().removesuffix("/v1") + ev["path"] + (f"?{ev['query']}" if ev.get("query") else "")
         cmd = f'curl -s "{url}" -H "Authorization: Bearer %VERTEX_ROUTER_KEY%"'
         if ev["method"] == "POST":
@@ -898,15 +913,22 @@ def build_ui(instance=True, start_hidden: bool = False):
                     new_log = True
             elif kind == "req":
                 ev = rest[0]
-                requests.append(ev)
+                req_seq[0] += 1
+                iid = str(req_seq[0])
+                req_by_id[iid] = ev
+                req_order.append(iid)
+                while len(req_order) > MAX_REQUESTS:
+                    old_id = req_order.popleft()
+                    req_by_id.pop(old_id, None)
+                    if tree.exists(old_id):
+                        tree.delete(old_id)
                 stats["requests"] += 1
                 if ev["status"] >= 400 or ev.get("error"):
                     stats["errors"] += 1
                 if not (only_err.get() and ev["status"] < 400):
-                    i = len(requests) - 1
                     tag = "err" if ev["status"] >= 500 or ev.get("error") else "warn" if ev["status"] >= 400 else ""
-                    tree.insert("", 0, iid=str(i), tags=(tag,), values=(ev["ts"], ev["method"], ev["path"], ev.get("model", ""),
-                                                                        ev["status"], ev["ms"], "yes" if ev.get("stream") else ""))
+                    tree.insert("", 0, iid=iid, tags=(tag,), values=(ev["ts"], ev["method"], ev["path"], ev.get("model", ""),
+                                                                    ev["status"], ev["ms"], "yes" if ev.get("stream") else ""))
                 req_count.set(f"{stats['requests']} requests · {stats['errors']} errors")
             elif kind == "call":
                 cb, res = rest

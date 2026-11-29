@@ -30,9 +30,10 @@ def err(code, status, message="boom"):
     return cls(code, body)
 
 
-def reply(text):
+def reply(text, finish_reason=None):
     return types.GenerateContentResponse(candidates=[types.Candidate(
-        content=types.Content(role="model", parts=[types.Part(text=text)]))])
+        content=types.Content(role="model", parts=[types.Part(text=text)]),
+        finish_reason=finish_reason)])
 
 
 class FakeModels:
@@ -41,18 +42,21 @@ class FakeModels:
     def __init__(self):
         self.script = []
         self.calls = 0
+        self.last_kwargs = None
 
     def _next(self):
         self.calls += 1
         return self.script.pop(0)
 
-    async def generate_content(self, **_):
+    async def generate_content(self, **kwargs):
+        self.last_kwargs = kwargs
         out = self._next()
         if isinstance(out, Exception):
             raise out
         return out[0]
 
-    async def generate_content_stream(self, **_):
+    async def generate_content_stream(self, **kwargs):
+        self.last_kwargs = kwargs
         out = self._next()
 
         async def gen():
@@ -137,6 +141,68 @@ with TestClient(main.app) as client:
     # 8. Bad caller key is still the router's own 401.
     r = client.post("/v1/chat/completions", headers={"Authorization": "Bearer wrong"}, json=BODY)
     check("bad caller key -> 401", r.status_code == 401, str(r.status_code))
+
+    # 9. Path-traversal & non-Gemini model rejection -> 400 model_not_allowed, no upstream call.
+    for bad_model in [
+        "google/gemini-x/../../../anthropic/models/claude-3-7-sonnet",
+        "publishers/google/models/gemini-x/../../other",
+        "gemini-2.5-flash?foo=bar",
+        "anthropic/claude-3-7-sonnet",
+    ]:
+        m.calls = 0
+        r = client.post("/v1/chat/completions", headers=H, json={**BODY, "model": bad_model})
+        err_code = r.json().get("detail", {}).get("error", {}).get("code")
+        check(f"rejects {bad_model}", r.status_code == 400 and err_code == "model_not_allowed" and m.calls == 0,
+              f"{r.status_code} {err_code} calls={m.calls}")
+
+    # 10. Valid Gemini model variants accepted.
+    for ok_model in [
+        "gemini-2.5-flash",
+        "google/gemini-4-argon",
+        "models/gemini-3.8-flash",
+        "publishers/google/models/gemini-2.5-flash",
+    ]:
+        m.script, m.calls = [[reply("ok")]], 0
+        r = client.post("/v1/chat/completions", headers=H, json={**BODY, "model": ok_model})
+        check(f"accepts {ok_model}", r.status_code == 200 and m.calls == 1, str(r.status_code))
+
+    # 11. tool_choice forwarding -> Vertex tool_config.
+    tools_payload = [{"type": "function", "function": {"name": "get_weather", "parameters": {"type": "object"}}}]
+    for tc_val, exp_mode, exp_names in [
+        ("none", types.FunctionCallingConfigMode.NONE, None),
+        ("required", types.FunctionCallingConfigMode.ANY, None),
+        ({"type": "function", "function": {"name": "get_weather"}}, types.FunctionCallingConfigMode.ANY, ["get_weather"]),
+    ]:
+        m.script, m.calls = [[reply("ok")]], 0
+        r = client.post("/v1/chat/completions", headers=H, json={**BODY, "tools": tools_payload, "tool_choice": tc_val})
+        tc_cfg = m.last_kwargs["config"].tool_config.function_calling_config
+        check(f"tool_choice {tc_val}", r.status_code == 200 and tc_cfg.mode == exp_mode and tc_cfg.allowed_function_names == exp_names,
+              f"{tc_cfg.mode} {tc_cfg.allowed_function_names}")
+
+    # 12. finish_reason mapping (non-streaming and streaming).
+    for vertex_fr, expected_fr in [(types.FinishReason.MAX_TOKENS, "length"), (types.FinishReason.SAFETY, "content_filter")]:
+        m.script, m.calls = [[reply("cut", finish_reason=vertex_fr)]], 0
+        r = client.post("/v1/chat/completions", headers=H, json=BODY)
+        check(f"non-stream finish_reason {expected_fr}", r.json()["choices"][0]["finish_reason"] == expected_fr,
+              str(r.json()["choices"][0]["finish_reason"]))
+
+        m.script, m.calls = [[reply("cut", finish_reason=vertex_fr)]], 0
+        r = client.post("/v1/chat/completions", headers=H, json={**BODY, "stream": True})
+        ev_fr = [
+            json.loads(line[6:])["choices"][0].get("finish_reason")
+            for line in r.text.splitlines()
+            if line.startswith("data: {") and json.loads(line[6:]).get("choices")
+        ][-1]
+        check(f"stream finish_reason {expected_fr}", ev_fr == expected_fr, str(ev_fr))
+
+    # 13. CORS: untrusted origin gets no ACAO; localhost origin gets ACAO without credentials.
+    r = client.get("/health", headers={"Origin": "https://evil.example"})
+    check("CORS blocks untrusted origin", "access-control-allow-origin" not in r.headers, str(dict(r.headers)))
+    r = client.get("/health", headers={"Origin": "http://127.0.0.1:5173"})
+    check("CORS allows localhost without credentials",
+          r.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+          and "access-control-allow-credentials" not in r.headers,
+          str(dict(r.headers)))
 
 print(f"\n{'ALL PASS' if not failures else f'{len(failures)} FAILED: {failures}'}")
 sys.exit(1 if failures else 0)

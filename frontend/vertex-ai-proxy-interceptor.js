@@ -2,8 +2,11 @@
  * @license
  * Copyright 2025 Google LLC
  * SPDX-License-Identifier: Apache-2.0
- * 
- * This script is used to intercept fetch requests to Google Cloud AI APIs and 
+ *
+ * Modified for vertex-ai-router: passes PROXY_HEADER via Sec-WebSocket-Protocol
+ * on /ws-proxy upgrades and uses originalFetch for /api-proxy forwarding.
+ *
+ * This script is used to intercept fetch requests to Google Cloud AI APIs and
  * proxy them to the local Node JS server backend server.
  */
 (function() {
@@ -67,6 +70,8 @@
   console.log('[Vertex AI Proxy Shim] Initialized. Intercepting for Cloud AI API URLs');
 
   
+  const proxyHeader = (import.meta.env && import.meta.env.VITE_APP_PROXY_HEADER) || '';
+
   window.WebSocket = function(url, protocols) {
     const inputUrl = typeof url === 'string' ? url : (url instanceof URL ? url.href : null);
 
@@ -77,7 +82,11 @@
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const host = window.location.host;
       const proxyUrl = `${protocol}//${host}/ws-proxy?target=${targetUrl}`;
-      return new originalWebSocket(proxyUrl, protocols);
+      const callerProtocols = Array.isArray(protocols) ? protocols : (protocols ? [protocols] : []);
+      const wsProtocols = proxyHeader
+        ? ['vertex-proxy-auth.' + proxyHeader, ...callerProtocols]
+        : callerProtocols;
+      return new originalWebSocket(proxyUrl, wsProtocols.length ? wsProtocols : undefined);
     }
     return new originalWebSocket(url, protocols);
   };
@@ -115,13 +124,13 @@
             // Shared token that lets the local Node backend recognize requests from this
             // shim (compared against its PROXY_HEADER env var). Read from VITE_APP_PROXY_HEADER
             // so no real token is committed to the repo; set it in frontend/.env (gitignored).
-            'X-App-Proxy': (import.meta.env && import.meta.env.VITE_APP_PROXY_HEADER) || 'CHANGE_ME_set_VITE_APP_PROXY_HEADER',
+            'X-App-Proxy': proxyHeader || 'CHANGE_ME_set_VITE_APP_PROXY_HEADER',
           },
           body: JSON.stringify(requestDetails),
         };
 
         console.log('[Vertex AI Proxy Shim] Fetching from local Node.js backend: /api-proxy');
-        const proxyResponse = await fetch('/api-proxy', proxyFetchOptions);
+        const proxyResponse = await originalFetch('/api-proxy', proxyFetchOptions);
 
         if (proxyResponse.status === 401) {
             console.error('[Vertex Proxy Shim] Local Node.js backend returned 401. Authentication may be needed.');

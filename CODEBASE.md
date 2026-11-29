@@ -17,7 +17,7 @@ OpenAI-compatible contract:
    key mode, no partner-model passthrough: it serves `gemini-*` only and answers anything
    else with HTTP 400 `model_not_allowed`.
 2. **`frontend/` + `backend/` — Router Studio (optional tooling).** A React 19 + Vite UI
-   (model explorer, playground, protocol translator, code exporter) with a Node/Express
+   (model explorer, playground, local install guide) with a Node/Express
    proxy for the UI's `cloud_gemini` mode. Experimental; not needed to run the router.
 
 ```mermaid
@@ -56,17 +56,14 @@ flowchart LR
 ├── frontend/                   # React Studio UI
 │   ├── App.tsx                 # shell: tab + execution-mode state, health probe
 │   ├── components/             # Navbar, ConfigBar, Playground, ModelExplorer, Translator,
-│   │                           # CodeExporter, Readme, PersonalSetup, AiCopilot, GeminiLive
+│   │                           # Readme, AiCopilot, GeminiLive
 │   ├── services/               # translator.ts (catalog + OpenAI->GenAI), geminiService.ts
-│   │                           # (in-browser calls), codeTemplates.ts (exporter templates)
+│   │                           # (in-browser calls)
 │   ├── resources/router-server/ # saved prompt config: default model for the UI
-│   └── vertex-ai-proxy-interceptor.js # fetch/WebSocket shim -> /api-proxy, X-App-Proxy
+│   └── vertex-ai-proxy-interceptor.js # fetch/WebSocket shim -> /api-proxy, /ws-proxy
 ├── linux/                      # systemd user service + GTK4 settings app
 └── windows/                    # PyInstaller one-file desktop app
 ```
-
-`frontend/src/components/GeminiLiveView.tsx` is a leftover copy; the live component is
-`frontend/components/GeminiLiveView.tsx`.
 
 ## 3. Router API contract (`main.py`, port 8000)
 
@@ -94,7 +91,8 @@ Behaviour worth knowing before editing:
   is rejected.
 - **Tool schemas** (`sanitize_json_schema`): drops keys Vertex's schema subset rejects
   (`additionalProperties`, `$schema`, `strict`, `default`, `examples`, `title`, `$ref`,
-  `const`, …), upper-cases types, converts nullable unions.
+  `const`, …), upper-cases types, converts nullable unions; `build_tool_config` maps
+  OpenAI `tool_choice` to Vertex `ToolConfig`.
 - **Thought signatures**: function-call signatures are cached per `tool_call_id` so a
   replayed tool call is accepted; the first call of a turn falls back to Google's
   documented skip value.
@@ -118,36 +116,38 @@ explains what to set rather than starting with a placeholder.
 
 Settings read by the router (all present in `.env.example`): `GCP_PROJECT_ID`,
 `PROXY_API_KEY`, `GCP_REGION`, `DEFAULT_CHAT_MODEL`, `DEFAULT_EMBEDDING_MODEL`,
-`ROUTER_HOST`, `ROUTER_PORT`, `VERTEX_RETRY_ATTEMPTS`, `VERTEX_RETRY_BASE_DELAY`,
-`VERTEX_RETRY_MAX_DELAY`, `VERTEX_RETRY_AFTER`, optional `GOOGLE_APPLICATION_CREDENTIALS`,
-`VERTEX_ROUTER_CONFIG`.
+`ROUTER_HOST`, `ROUTER_PORT`, `ROUTER_CORS_ORIGINS`, `VERTEX_RETRY_ATTEMPTS`,
+`VERTEX_RETRY_BASE_DELAY`, `VERTEX_RETRY_MAX_DELAY`, `VERTEX_RETRY_AFTER`, optional
+`GOOGLE_APPLICATION_CREDENTIALS`, `VERTEX_ROUTER_CONFIG`.
 
 ## 5. Router Studio UI (`frontend/`)
 
-React 19 + TypeScript + Vite, Tailwind from the CDN. Four tabs: `explorer`, `playground`,
-`exporter`, `readme`. Two execution modes:
+React 19 + TypeScript + Vite, Tailwind from the CDN. Three tabs: `explorer`, `playground`,
+`readme`. Two execution modes:
 
 - `live_fastapi` — direct calls to `main.py` on `:8000` (`baseUrl`, key and project are in
   `ConfigBar`; the key can also come from `VITE_PROXY_API_KEY`).
 - `cloud_gemini` — requests go through `backend/`; `vertex-ai-proxy-interceptor.js`
-  rewrites `aiplatform.googleapis.com` calls to `/api-proxy` with an `X-App-Proxy` header
-  taken from `VITE_APP_PROXY_HEADER`.
+  rewrites `aiplatform.googleapis.com` REST and WebSocket calls to `/api-proxy` and
+  `/ws-proxy` using `VITE_APP_PROXY_HEADER`.
 
 `services/translator.ts` holds the UI-side model catalog and the OpenAI→GenAI translation
 used by the playground and model explorer (`components/TranslatorTab.tsx` reuses it but is
-not mounted in `App.tsx`); `services/codeTemplates.ts` generates the exporter's files.
-`resources/router-server/config.ts` only provides the UI's default model.
+not mounted in `App.tsx`). `resources/router-server/config.ts` only provides the UI's
+default model.
 
 ## 6. Studio backend (`backend/server.js`, experimental)
 
 Express 5 (ESM) with `dotenv`, `google-auth-library`, `express-rate-limit` and `ws`.
 Node 18+ (global `fetch`).
 
-- `POST /api-proxy` — requires `X-App-Proxy` to equal `PROXY_HEADER`, then forwards an
-  allow-listed Vertex AI REST call with an ADC access token. Upstream hosts are matched
-  against a fixed SSRF allow-list; request bodies are validated field by field.
-- `WS /ws-proxy` — WebSocket bridge to the Vertex Live API (`wss://…/LlmBidiService/…`);
-  the region comes from `GOOGLE_CLOUD_LOCATION`.
+- `POST /api-proxy` — requires `X-App-Proxy` to match `PROXY_HEADER` (32+ chars, constant-time),
+  then forwards an allow-listed Vertex AI REST call to `*.aiplatform.googleapis.com` with
+  an ADC access token. Upstream hosts are matched against a fixed SSRF allow-list; request
+  bodies are validated field by field.
+- `WS /ws-proxy` — WebSocket bridge to the Vertex Live API (`wss://…/LlmBidiService/…`),
+  guarded by loopback `Origin` checks, per-IP rate limiting, and `PROXY_HEADER` auth; the
+  region comes from `GOOGLE_CLOUD_LOCATION`.
 - Environment: `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` and `PROXY_HEADER` are
   required (the process exits with a message if any is missing); `API_BACKEND_PORT`
   (default `5000`) and `API_BACKEND_HOST` (default `127.0.0.1`) are optional. See
@@ -186,15 +186,6 @@ faked), builds the Windows exe, and releases it from `main`.
   rejected; `/v1/models` shows Gemini ids plus the curated catalog.
 - **Streaming token counts** are only emitted when the client sends
   `stream_options.include_usage`.
-- **Studio backend is experimental**: single-file Express app without tests. The UI's Live
-  view reads `VITE_BACKEND_WS_URL`, but its built-in fallback (`:3001/ws/gemini-live`)
-  does not match the proxy's `/ws-proxy` on `:5000` — set the variable explicitly.
-- **`frontend/src/components/GeminiLiveView.tsx`** duplicates
-  `frontend/components/GeminiLiveView.tsx` and is not imported; delete it when touching
-  the live view.
-- **The Studio's exporter is a demo.** `services/codeTemplates.ts` renders a self-contained
-  bundle (`single_file_router.py`) that writes its own `.env` with whatever key is typed
-  into the UI. It is not the repository installer and its embedded `main.py` is a
-  simplified copy — for a real install use `install_and_run.py`.
+- **Studio backend is experimental**: single-file Express app without tests.
 - **Desktop apps are platform-specific** and build their own Python environment; they do
   not share code with `install_and_run.py`.

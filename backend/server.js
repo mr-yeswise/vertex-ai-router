@@ -3,8 +3,13 @@
  * @license
  * Copyright 2025 Google LLC
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Modified for vertex-ai-router: routes via public *.aiplatform.googleapis.com
+ * endpoints, enforces PROXY_HEADER auth on WS /ws-proxy, and uses Node 18+
+ * ReadableStream handling.
  */
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import express from 'express';
 import { GoogleAuth } from 'google-auth-library';
 import rateLimit from 'express-rate-limit';
@@ -22,10 +27,40 @@ if (!GOOGLE_CLOUD_PROJECT || !GOOGLE_CLOUD_LOCATION) {
   console.error("Error: Environment variables GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION must be set.");
   process.exit(1);
 }
-const PROXY_HEADER = process?.env?.PROXY_HEADER;
-if (!PROXY_HEADER) {
-  console.error("Error: Environment variables PROXY_HEADER must be set.");
+if (!/^[a-z0-9-]+$/i.test(GOOGLE_CLOUD_LOCATION)) {
+  console.error("Error: GOOGLE_CLOUD_LOCATION must be a valid GCP location (e.g. 'global' or 'us-central1').");
   process.exit(1);
+}
+const PLACEHOLDER_PROXY_HEADER = "CHANGE_ME_to_a_random_token_min_32_chars";
+const PROXY_HEADER = process?.env?.PROXY_HEADER;
+if (!PROXY_HEADER || PROXY_HEADER === PLACEHOLDER_PROXY_HEADER || PROXY_HEADER.length < 32) {
+  console.error("Error: PROXY_HEADER must be set to a random secret of at least 32 characters.");
+  process.exit(1);
+}
+
+function vertexRestHost(region) {
+  return region.toLowerCase() === 'global'
+    ? 'aiplatform.googleapis.com'
+    : `${region}-aiplatform.googleapis.com`;
+}
+
+function isValidProxyToken(candidate) {
+  if (typeof candidate !== 'string' || !candidate) return false;
+  const expectedBuf = Buffer.from(PROXY_HEADER, 'utf8');
+  const candidateBuf = Buffer.from(candidate, 'utf8');
+  if (expectedBuf.length !== candidateBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+}
+
+function isLoopbackOrigin(originHeader) {
+  if (!originHeader) return true;
+  try {
+    const parsed = new URL(originHeader);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 app.set('trust proxy', 1 /* number of proxies between user and server */);
@@ -51,7 +86,7 @@ const API_CLIENT_MAP = [
     name: "VertexGenAi:generateContent",
     patternForProxy: "https://aiplatform.googleapis.com/{{version}}/publishers/google/models/{{model}}:generateContent",
     getApiEndpoint: (context, params) => {
-      return `https://aiplatform.clients6.google.com/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:generateContent`;
+      return `https://${vertexRestHost(context.region)}/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:generateContent`;
     },
     getLinkedResourceName: null,
     bodyPolicy: "generate_content",
@@ -62,7 +97,7 @@ const API_CLIENT_MAP = [
     name: "VertexGenAi:predict",
     patternForProxy: "https://aiplatform.googleapis.com/{{version}}/publishers/google/models/{{model}}:predict",
     getApiEndpoint: (context, params) => {
-      return `https://aiplatform.clients6.google.com/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:predict`;
+      return `https://${vertexRestHost(context.region)}/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:predict`;
     },
     getLinkedResourceName: null,
     bodyPolicy: "opaque",
@@ -73,7 +108,7 @@ const API_CLIENT_MAP = [
     name: "VertexGenAi:streamGenerateContent",
     patternForProxy: "https://aiplatform.googleapis.com/{{version}}/publishers/google/models/{{model}}:streamGenerateContent",
     getApiEndpoint: (context, params) => {
-      return `https://aiplatform.clients6.google.com/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:streamGenerateContent`;
+      return `https://${vertexRestHost(context.region)}/${params['version']}/projects/${context.projectId}/locations/${context.region}/publishers/google/models/${params['model']}:streamGenerateContent`;
     },
     getLinkedResourceName: null,
     bodyPolicy: "generate_content",
@@ -116,7 +151,7 @@ const API_CLIENT_MAP = [
 // service account's OAuth access token to be exfiltrated to an
 // attacker-controlled host.
 const ALLOWED_UPSTREAM_HOSTS = new Set([
-  "aiplatform.clients6.google.com",
+  vertexRestHost(GOOGLE_CLOUD_LOCATION).toLowerCase(),
 ]);
 
 const ALLOWED_LINKED_RESOURCES = new Set();
@@ -343,7 +378,7 @@ function getRequestHeaders(accessToken) {
 app.post('/api-proxy', async (req, res) => {
 
   // Check for the custom header added by the shim
-  if (req.headers['x-app-proxy'] !== PROXY_HEADER) {
+  if (!isValidProxyToken(req.headers['x-app-proxy'])) {
     return res.status(403).send('Forbidden: Request must originate from the Vertex App shim.');
   }
 
@@ -441,58 +476,69 @@ app.post('/api-proxy', async (req, res) => {
 
       const decoder = new TextDecoder();
       let deltaChunk = '';
-      apiResponse.body.on('data', (encodedChunk) => {
-        if (res.writableEnded) return; // Prevent writing after res.end()
-
-        try {
-          if (!apiClient.transformFn) {
-            res.write(encodedChunk);
-          } else {
-            const decodedChunk = decoder.decode(encodedChunk, { stream: true });
-            deltaChunk = deltaChunk + decodedChunk;
-
-            const {result, inProgress} = apiClient.transformFn(deltaChunk);
-            if (result && !inProgress) {
-              deltaChunk = '';
-              res.write(new TextEncoder().encode(result));
-            }
-          }
-        } catch (error) {
-          console.error(`[Node Proxy] Error processing streaming response for ${apiClient.name}`);
-          console.error(error);
-        }
+      const reader = apiResponse.body.getReader();
+      let clientClosed = false;
+      res.on('close', () => {
+        clientClosed = true;
+        reader.cancel().catch(() => {});
       });
 
-      apiResponse.body.on('end', () => {
+      const processChunkText = (decodedChunk) => {
+        if (!apiClient.transformFn) {
+          res.write(new TextEncoder().encode(decodedChunk));
+          return;
+        }
+        deltaChunk = deltaChunk + decodedChunk;
+        const { result, inProgress } = apiClient.transformFn(deltaChunk);
+        if (result && !inProgress) {
+          deltaChunk = '';
+          res.write(new TextEncoder().encode(result));
+        }
+      };
+
+      try {
+        while (!clientClosed && !res.writableEnded) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!apiClient.transformFn) {
+            res.write(value);
+          } else {
+            processChunkText(decoder.decode(value, { stream: true }));
+          }
+        }
+        const tail = decoder.decode();
+        if (tail && apiClient.transformFn && !clientClosed && !res.writableEnded) {
+          processChunkText(tail);
+        }
         deltaChunk = '';
         console.log(`[Node Proxy] Vertex stream finished and all data processed for ${apiClient.name}`);
-        res.end();
-      });
-
-      apiResponse.body.on('error', (streamError) => {
+        if (!res.writableEnded) {
+          res.end();
+        }
+      } catch (streamError) {
         console.error('[Node Proxy] Error from Vertex stream:', streamError);
         if (!res.writableEnded) {
-          res.end(JSON.stringify({ proxyError: 'Stream error from Vertex AI', details: streamError.message }));
+          res.end(JSON.stringify({ proxyError: 'Stream error from Vertex AI', details: streamError?.message || String(streamError) }));
         }
-      });
-
-      res.on('error', (resError) => {
-        console.error('[Node Proxy] Error writing to client response:', resError);
-        // The source stream might need to be destroyed if an error occurs here.
-        if (apiResponse.body && typeof apiResponse.body.destroy === 'function') {
-             apiResponse.body.destroy(resError);
-        }
-      });
+      }
     } else {
       // Non-streaming response handling
       console.log(`[Node Proxy] Sending JSON response for ${apiClient.name}`);
-      const data = await apiResponse.json();
+      const rawText = await apiResponse.text();
+      let data;
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: rawText };
+      }
       res.status(apiResponse.status).json(data);
     }
   } catch (error) {
     console.error(`[Node Proxy] Error proxying request for ${apiClient.name}`);
-    console.error(error)
-    res.status(500).json({ error: error });
+    console.error(error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: error?.message || String(error) });
+    }
   }
 });
 
@@ -501,12 +547,71 @@ const server = app.listen(PORT, API_BACKEND_HOST, () => {
 });
 
 
-const wss = new WebSocketServer({ noServer: true });
+const WS_AUTH_PROTOCOL_PREFIX = 'vertex-proxy-auth.';
+const WS_RATE_WINDOW_MS = 15 * 60 * 1000;
+const WS_RATE_MAX = 30;
+const wsRateHits = new Map();
+
+function isWsRateLimited(remoteAddress) {
+  const key = remoteAddress || 'unknown';
+  const now = Date.now();
+  const entry = wsRateHits.get(key);
+  if (!entry || now >= entry.resetAt) {
+    wsRateHits.set(key, { count: 1, resetAt: now + WS_RATE_WINDOW_MS });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > WS_RATE_MAX;
+}
+
+function extractWsAuthToken(request) {
+  const headerToken = request.headers['x-app-proxy'];
+  if (typeof headerToken === 'string' && headerToken) {
+    return headerToken;
+  }
+  const protoHeader = request.headers['sec-websocket-protocol'];
+  if (typeof protoHeader === 'string') {
+    for (const part of protoHeader.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(WS_AUTH_PROTOCOL_PREFIX)) {
+        return trimmed.slice(WS_AUTH_PROTOCOL_PREFIX.length);
+      }
+    }
+  }
+  return '';
+}
+
+const wss = new WebSocketServer({
+  noServer: true,
+  handleProtocols: (protocols) => {
+    for (const p of protocols) {
+      if (p.startsWith(WS_AUTH_PROTOCOL_PREFIX)) return p;
+    }
+    return false;
+  },
+});
 
 server.on('upgrade', async (request, socket, head) => {
-  const url = new URL(request.url, `http://${request.headers.host}`);
+  const url = new URL(request.url, `http://${request.headers.host || '127.0.0.1'}`);
 
   if (url.pathname === '/ws-proxy') {
+    if (isWsRateLimited(request.socket?.remoteAddress)) {
+      socket.write('HTTP/1.1 429 Too Many Requests\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    if (request.headers.origin && !isLoopbackOrigin(request.headers.origin)) {
+      console.log('[Node Proxy] Rejected WebSocket upgrade from non-loopback origin');
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    if (!isValidProxyToken(extractWsAuthToken(request))) {
+      console.log('[Node Proxy] Rejected unauthenticated WebSocket upgrade');
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
     
     let targetUrl = url.searchParams.get('target');
     if (!targetUrl) {
@@ -598,6 +703,7 @@ server.on('upgrade', async (request, socket, head) => {
           } catch (error) {
             console.error('[Node Proxy] Failed to parse message from client:', error);
             ws.close(1011, 'Failed to parse message');
+            return;
           }
 
           if (dataJson['setup']) {
