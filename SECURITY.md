@@ -1,4 +1,12 @@
-# Security policy
+# <img src="docs/assets/icons/shield-adc.svg" width="24" height="24" align="absmiddle" /> Security policy
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/security-boundary-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/security-boundary-light.svg" />
+    <img alt="Vertex AI Router Security Boundary" src="docs/assets/security-boundary-light.svg" width="100%" />
+  </picture>
+</p>
 
 ## Supported versions
 

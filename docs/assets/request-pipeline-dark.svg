@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="330" viewBox="0 0 1100 330">
+  
+  <defs>
+    <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8B949E"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8AB4F8"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#81C995"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#F28B82"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="1099" height="329" rx="14" fill="#0D1117" stroke="#30363D"/>
+
+  <text x="28" y="34" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="17" font-weight="600" fill="#E6EDF3">Request Lifecycle &amp; Deterministic Error Mapping</text>
+  <text x="1072" y="34" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" fill="#8B949E">Streaming pulls chunk 1 before HTTP 200</text>
+  <line x1="0" y1="50" x2="1100" y2="50" stroke="#30363D"/>
+
+  <!-- Stage 1 -->
+  <rect x="24" y="76" width="184" height="114" rx="10" fill="#1C2128" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="24" y="76" width="184" height="28" rx="10" fill="#17253D"/>
+  <rect x="24" y="94" width="184" height="10" fill="#17253D"/>
+  <text x="36" y="95" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#8AB4F8">1. Bearer Auth</text>
+  <text x="36" y="124" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#E6EDF3">secrets.compare_digest</text>
+  <text x="36" y="144" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">All /v1/* routes check</text>
+  <text x="36" y="161" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">PROXY_API_KEY (&gt;=24ch)</text>
+
+  <!-- Stage 2 -->
+  <rect x="238" y="76" width="194" height="114" rx="10" fill="#1C2128" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="238" y="76" width="194" height="28" rx="10" fill="#17253D"/>
+  <rect x="238" y="94" width="194" height="10" fill="#17253D"/>
+  <text x="250" y="95" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#8AB4F8">2. Gemini Allowlist</text>
+  <text x="250" y="124" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#E6EDF3">^gemini-[a-z0-9._-]+$</text>
+  <text x="250" y="144" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Blocks partner models,</text>
+  <text x="250" y="161" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">custom endpoints &amp; '..'</text>
+
+  <!-- Stage 3 -->
+  <rect x="462" y="76" width="194" height="114" rx="10" fill="#1C2128" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="462" y="76" width="194" height="28" rx="10" fill="#17253D"/>
+  <rect x="462" y="94" width="194" height="10" fill="#17253D"/>
+  <text x="474" y="95" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#8AB4F8">3. Translate</text>
+  <text x="474" y="124" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#E6EDF3">Messages &amp; system</text>
+  <text x="474" y="143" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Tools + tool_choice</text>
+  <text x="474" y="162" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Schema + thought_sig</text>
+
+  <!-- Stage 4 -->
+  <rect x="686" y="76" width="194" height="114" rx="10" fill="#1C2128" stroke="#30363D" stroke-width="1.2"/>
+  <rect x="686" y="76" width="194" height="28" rx="10" fill="#132A1C"/>
+  <rect x="686" y="94" width="194" height="10" fill="#132A1C"/>
+  <text x="698" y="95" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#81C995">4. Vertex &amp; Backoff</text>
+  <text x="698" y="124" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#E6EDF3">call_vertex() + ADC</text>
+  <text x="698" y="144" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Retries 429 &amp; 5xx with</text>
+  <text x="698" y="161" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">jittered exponential wait</text>
+
+  <!-- Stage 5 -->
+  <rect x="910" y="76" width="166" height="114" rx="10" fill="#132A1C" stroke="#265436" stroke-width="1.3"/>
+  <text x="924" y="102" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#81C995">5. OpenAI Output</text>
+  <text x="924" y="126" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#E6EDF3">JSON or SSE chunks</text>
+  <text x="924" y="146" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">finish_reason mapped</text>
+  <text x="924" y="165" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">reasoning_tokens set</text>
+
+  <!-- Forward arrows -->
+  <line x1="208" y1="133" x2="234" y2="133" stroke="#8AB4F8" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <line x1="432" y1="133" x2="458" y2="133" stroke="#8AB4F8" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <line x1="656" y1="133" x2="682" y2="133" stroke="#8AB4F8" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <line x1="880" y1="133" x2="906" y2="133" stroke="#81C995" stroke-width="1.6" marker-end="url(#arr-green)"/>
+
+  <!-- Error drop branches -->
+  <line x1="116" y1="190" x2="116" y2="236" stroke="#F28B82" stroke-width="1.4" marker-end="url(#arr-red)"/>
+  <rect x="34" y="240" width="164" height="62" rx="8" fill="#30181A" stroke="#6E2B2F"/>
+  <text x="116" y="263" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#F28B82">401 Unauthorized</text>
+  <text x="116" y="283" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#8B949E">invalid_api_key</text>
+
+  <line x1="335" y1="190" x2="335" y2="236" stroke="#F28B82" stroke-width="1.4" marker-end="url(#arr-red)"/>
+  <rect x="246" y="240" width="178" height="62" rx="8" fill="#30181A" stroke="#6E2B2F"/>
+  <text x="335" y="263" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#F28B82">400 Bad Request</text>
+  <text x="335" y="283" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#8B949E">model_not_allowed</text>
+
+  <line x1="720" y1="190" x2="720" y2="236" stroke="#F28B82" stroke-width="1.4" marker-end="url(#arr-red)"/>
+  <rect x="616" y="240" width="204" height="62" rx="8" fill="#2D2411" stroke="#634D1E"/>
+  <text x="718" y="263" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#FDD663">429 + Retry-After</text>
+  <text x="718" y="283" text-anchor="middle" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#8B949E">Shared quota exhausted</text>
+
+  <line x1="862" y1="190" x2="862" y2="236" stroke="#F28B82" stroke-width="1.4" marker-end="url(#arr-red)"/>
+  <rect x="838" y="240" width="238" height="62" rx="8" fill="#30181A" stroke="#6E2B2F"/>
+  <text x="957" y="263" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#F28B82">502 Bad Gateway</text>
+  <text x="957" y="283" text-anchor="middle" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#8B949E">Upstream 401/403 (GCP auth)</text>
+</svg>

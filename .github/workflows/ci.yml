@@ -1,4 +1,4 @@
-# CI: offline tests and the Windows exe build on every PR and every push to main,
+# CI: offline Python + SVG tests, Studio Node/Frontend checks, Windows exe build,
 # and a GitHub release with VertexAIRouter.exe for every commit that lands on main.
 # No Google credentials are used anywhere: all tests run against fakes.
 name: CI
@@ -26,26 +26,46 @@ jobs:
     name: Tests (offline)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Create venv
         run: |
           uv venv .venv --python "$PYTHON_VERSION"
           uv pip install --python .venv/bin/python -r requirements.txt
       - name: Compile every tracked Python file
         run: git ls-files '*.py' | xargs .venv/bin/python -m py_compile
-      - name: Upstream error handling (retry, status codes, streams)
+      - name: Upstream error handling (retry, status codes, streams, security)
         run: .venv/bin/python test_upstream_errors.py
       - name: Linux app layer
         run: .venv/bin/python linux/tests/test_linux_app.py
+      - name: Validate SVG assets
+        run: .venv/bin/python -c "import glob, xml.etree.ElementTree as ET; files = sorted(glob.glob('docs/assets/**/*.svg', recursive=True)); assert files, 'no SVGs found'; [ET.parse(f) for f in files]; print(f'OK: {len(files)} SVGs parsed')"
+
+  studio:
+    name: Studio (Node + Frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+      - name: Install workspace dependencies
+        run: npm ci
+      - name: Check JS syntax
+        run: node --check backend/server.js && node --check frontend/vertex-ai-proxy-interceptor.js
+      - name: Backend proxy tests
+        run: node backend/test_proxy.mjs
+      - name: Build frontend
+        run: npm run build --prefix frontend
 
   build-windows:
     name: Build VertexAIRouter.exe
-    needs: test
+    needs: [test, studio]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Create venv
         shell: pwsh
         run: uv venv .venv --python $env:PYTHON_VERSION
@@ -60,7 +80,7 @@ jobs:
           $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
           "$hash  VertexAIRouter.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           "{0:N1} MB  sha256 {1}" -f ($exe.Length / 1MB), $hash
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: VertexAIRouter-${{ github.sha }}
           path: |
@@ -77,7 +97,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: VertexAIRouter-${{ github.sha }}
           path: dist

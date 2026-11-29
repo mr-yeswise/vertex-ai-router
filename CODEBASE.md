@@ -20,24 +20,13 @@ OpenAI-compatible contract:
    (model explorer, playground, local install guide) with a Node/Express
    proxy for the UI's `cloud_gemini` mode. Experimental; not needed to run the router.
 
-```mermaid
-flowchart LR
-    subgraph Clients["Clients"]
-        SDK["OpenAI SDK / agents / CLI"]
-        Browser["Router Studio UI<br/>(frontend/, React + Vite)"]
-    end
-
-    subgraph Local["Local processes"]
-        FastAPI["Python router<br/>main.py :8000"]
-        Express["Node proxy<br/>backend/server.js :5000"]
-    end
-
-    SDK -->|"Bearer PROXY_API_KEY<br/>/v1/chat/completions"| FastAPI
-    Browser -->|"live_fastapi mode<br/>:8000/v1, :8000/health"| FastAPI
-    Browser -->|"cloud_gemini mode<br/>/api-proxy via Vite proxy"| Express
-    FastAPI -->|"google-genai SDK<br/>vertexai=True + ADC"| Vertex["Google Cloud Vertex AI"]
-    Express -->|"OAuth2 access token<br/>SSRF allow-list"| Vertex
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture-light.svg" />
+    <img alt="Vertex AI Router System Architecture" src="docs/assets/architecture-light.svg" width="100%" />
+  </picture>
+</p>
 
 ## 2. Layout
 
@@ -48,11 +37,13 @@ flowchart LR
 ├── install_and_run.py          # stdlib bootstrapper: fetch latest main, .venv, .env, optional --run
 ├── .env.example                # every setting the router reads, with placeholders
 ├── test_agent.py               # OpenAI SDK smoke test against a running router
-├── test_upstream_errors.py     # offline tests: retry, status mapping, stream error handling
+├── test_upstream_errors.py     # offline tests: retry, status mapping, stream errors, security
 ├── setup_vertex.ps1            # Windows helper: gcloud, ADC, billing/API checks, .env writer
 ├── package.json                # npm workspaces (frontend, backend)
-├── .github/workflows/ci.yml    # py_compile + offline tests, Windows exe build, release
-├── backend/                    # Node/Express proxy (experimental, Studio UI only)
+├── THIRD_PARTY_LICENSES.md     # Apache-2.0 notices for optional Studio proxy files
+├── .github/workflows/ci.yml    # Python + SVG + Node/Frontend CI, Windows exe build, release
+├── docs/assets/                # Dual-theme Google Cloud SVG diagrams and vector icons
+├── backend/                    # Node/Express proxy (experimental, Studio UI only) + test_proxy.mjs
 ├── frontend/                   # React Studio UI
 │   ├── App.tsx                 # shell: tab + execution-mode state, health probe
 │   ├── components/             # Navbar, ConfigBar, Playground, ModelExplorer, Translator,
@@ -66,6 +57,14 @@ flowchart LR
 ```
 
 ## 3. Router API contract (`main.py`, port 8000)
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/request-pipeline-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/request-pipeline-light.svg" />
+    <img alt="Vertex AI Router Request Lifecycle" src="docs/assets/request-pipeline-light.svg" width="100%" />
+  </picture>
+</p>
 
 Base URL `http://127.0.0.1:8000`. `/v1/*` requires `Authorization: Bearer <PROXY_API_KEY>`,
 compared with `secrets.compare_digest`.
@@ -173,12 +172,13 @@ No pytest: the tests are standalone scripts that assert and exit non-zero on fai
 
 ```bash
 python -m py_compile main.py install_and_run.py test_agent.py
-python test_upstream_errors.py        # offline: retries, status mapping, stream errors
+python test_upstream_errors.py        # offline: retries, status mapping, stream errors, security
 python linux/tests/test_linux_app.py  # Linux app config/service layer
+node backend/test_proxy.mjs           # Studio backend auth, origin, and config checks
+npm run build --prefix frontend       # Studio frontend TypeScript + Vite build
 ```
 
-`.github/workflows/ci.yml` runs those (Python 3.12, no Google credentials — everything is
-faked), builds the Windows exe, and releases it from `main`.
+`.github/workflows/ci.yml` runs Python tests + SVG XML validation (`test` job), Node/Frontend checks (`studio` job), builds the Windows exe (`build-windows`), and publishes releases from `main`.
 
 ## 9. Known gaps
 

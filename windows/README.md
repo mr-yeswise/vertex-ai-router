@@ -1,10 +1,13 @@
-# Vertex AI Router for Windows
+# <img src="../docs/assets/icons/desktop-windows.svg" width="26" height="26" align="absmiddle" /> Vertex AI Router for Windows
+
+> [← Back to project README](../README.md) · [Architecture (`CODEBASE.md`)](../CODEBASE.md)
 
 One program, `VertexAIRouter.exe`, that runs the router and shows what it does. No Python install is needed to use it.
 
 The router (`main.py`) runs inside the app on a background thread, so the window sees every request and the real error behind a failed call. Settings use the same keys and checks as the Linux app (`linux/vertex_router_config.py`).
 
-The router's own documentation (settings, endpoints, troubleshooting) is in [`../README.md`](../README.md); this page covers the Windows app.
+> [!NOTE]
+> The router's core settings, endpoints, and troubleshooting live in [`../README.md`](../README.md); this page covers the Windows desktop packaging.
 
 ## Download
 

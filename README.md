@@ -1,55 +1,91 @@
-# Vertex AI Router
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-banner-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-banner-light.svg" />
+    <img alt="Vertex AI Router — OpenAI-compatible loopback proxy for Google Cloud Vertex AI" src="docs/assets/hero-banner-light.svg" width="100%" />
+  </picture>
+</p>
 
-An OpenAI-compatible HTTP proxy in front of Google Cloud Vertex AI: point any OpenAI SDK
-client at it by changing `base_url`, and every request is translated into a native
-`google-genai` call (`vertexai=True`), authenticated with Application Default Credentials.
+<p align="center">
+  <a href="https://github.com/mr-yeswise/vertex-ai-router/actions/workflows/ci.yml"><img src="https://github.com/mr-yeswise/vertex-ai-router/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/mr-yeswise/vertex-ai-router/releases"><img src="https://img.shields.io/github/v/release/mr-yeswise/vertex-ai-router?label=release&color=1a73e8" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/python-3.10%2B-1a73e8" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Google%20Cloud-Vertex%20AI-34a853" alt="Google Cloud Vertex AI" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Apache--2.0-5f6368" alt="License" /></a>
+</p>
 
-[![CI](https://github.com/mr-yeswise/vertex-ai-router/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-yeswise/vertex-ai-router/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#request-lifecycle--api-reference">API Reference</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#security-posture">Security</a> ·
+  <a href="#troubleshooting">Troubleshooting</a> ·
+  <a href="#development--cicd">Development</a>
+</p>
 
-For developers and agents that already speak the OpenAI API and want to run **Gemini**
-models on their own Google Cloud project, so quota and billing stay in that project,
-without touching client code.
+---
 
-## Features
+**Vertex AI Router** is a lightweight, loopback-first HTTP proxy for developers and AI agents that already speak the OpenAI API and want to run **Gemini** models on their own Google Cloud project — keeping quota, IAM permissions, and billing inside that project without modifying client code.
 
-- `POST /v1/chat/completions` — non-streaming and SSE streaming (`stream: true`), function
-  calling (`tools`, `tool_choice`), `response_format: {"type": "json_object"}`,
-  `system`/`developer` messages folded into a system instruction, and OpenAI-shaped `usage`
-  with thinking tokens counted as completion tokens.
-- `POST /v1/embeddings` — any Gemini embedding model; an optional `dimensions` field maps
-  to Vertex `output_dimensionality`.
-- `GET /v1/models` — live discovery in your project merged with a small built-in Gemini
-  catalog; optional `?publisher=` filter.
-- Bearer-key guard on every `/v1/*` route, compared in constant time.
-- Upstream `429`/`5xx` retried with jittered exponential backoff; a final `429` answers
-  with `Retry-After`.
-- Gemini-only by policy: partner Model Garden models and custom endpoints are refused with
-  `400 model_not_allowed` before any upstream call, so they are never billed.
-- Binds to loopback by default.
-- Optional extras, not needed for the router itself: Linux and Windows desktop apps, and a
-  React "Router Studio" UI.
+Every request arrives as standard OpenAI JSON, passes constant-time Bearer key verification and a strict Gemini-only model allowlist, and is translated into a native `google-genai` call (`vertexai=True`) authenticated through Application Default Credentials (ADC) or a service-account JSON key.
+
+## Capabilities
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p><img src="docs/assets/icons/router-mark.svg" width="20" height="20" align="absmiddle" />&nbsp; <strong>OpenAI Chat, Streaming &amp; Tools</strong></p>
+      <p><code>POST /v1/chat/completions</code> supports non-streaming and SSE streaming (<code>stream: true</code>), function calling (<code>tools</code>, <code>tool_choice</code>), <code>response_format: {"type": "json_object"}</code>, <code>system</code>/<code>developer</code> instruction folding, and <code>usage</code> with thinking tokens reported as <code>reasoning_tokens</code>.</p>
+    </td>
+    <td width="50%" valign="top">
+      <p><img src="docs/assets/icons/vertex-cloud.svg" width="20" height="20" align="absmiddle" />&nbsp; <strong>Embeddings &amp; Live Discovery</strong></p>
+      <p><code>POST /v1/embeddings</code> maps optional <code>dimensions</code> to Vertex <code>output_dimensionality</code>. <code>GET /v1/models</code> merges live project discovery (<code>genai_client.models.list()</code>) with a built-in Gemini catalog and supports <code>?publisher=google</code>.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p><img src="docs/assets/icons/shield-adc.svg" width="20" height="20" align="absmiddle" />&nbsp; <strong>Project-Scoped IAM &amp; Gemini-Only Policy</strong></p>
+      <p>Authenticates strictly via <code>gcloud</code> ADC or a service account (<code>GOOGLE_API_KEY</code> and <code>GEMINI_API_KEY</code> are stripped at startup). Non-Gemini IDs, partner Model Garden paths, and traversal segments are rejected with <code>400 model_not_allowed</code> before billing.</p>
+    </td>
+    <td width="50%" valign="top">
+      <p><img src="docs/assets/icons/terminal-cli.svg" width="20" height="20" align="absmiddle" />&nbsp; <strong>Resilient Backoff &amp; Real Status Codes</strong></p>
+      <p>Transient upstream <code>429</code> and <code>5xx</code> errors retry with jittered exponential backoff; final <code>429</code> responses include <code>Retry-After</code>. Streaming pulls the first chunk before sending HTTP <code>200</code>, and upstream <code>401</code>/<code>403</code> map to <code>502</code>.</p>
+    </td>
+  </tr>
+</table>
+
+## Architecture
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture-light.svg" />
+    <img alt="Vertex AI Router System Architecture and Trust Boundary" src="docs/assets/architecture-light.svg" width="100%" />
+  </picture>
+</p>
 
 ## Requirements
 
-- Python 3.10 or newer (CI builds and tests on 3.12). `uv` and `git` are used when present
-  and otherwise skipped.
-- A Google Cloud project with the **Vertex AI API** enabled.
-- Credentials — either Application Default Credentials
-  (`gcloud auth application-default login`) or a service-account JSON key with the
-  *Vertex AI User* role.
-- Network access to `*.googleapis.com`.
-- Only for the optional parts: Node 18+ for Router Studio, and GTK4 + libadwaita plus a
-  systemd user session for the Linux desktop app.
+- **Python 3.10+** (CI tests and packages on **Python 3.12**; `uv` and `git` are used when available).
+- **Google Cloud project** with the **Vertex AI API** (`aiplatform.googleapis.com`) enabled and billing linked.
+- **Credentials**: either Application Default Credentials (`gcloud auth application-default login`) or a service-account JSON key with the **Vertex AI User** (`roles/aiplatform.user`) role.
+- **Outbound HTTPS** to `*.googleapis.com`.
+- **Optional extras** (not required for the router): Node 18+ for Router Studio, or GTK4 + `libadwaita` + systemd user session for the Linux desktop app.
 
-## Install
+## Quick Start
+
+### Choose your setup
+
+| Method | Platform | Best for | Guide |
+|---|---|---|---|
+| <img src="docs/assets/icons/terminal-cli.svg" width="18" height="18" align="absmiddle" /> **Bootstrapper (`install_and_run.py`)** | Windows, Linux, macOS | Automated `.venv`, `.env` key generation, CLI service | [Bootstrapper](#bootstrapper-windows-linux-macos) |
+| <img src="docs/assets/icons/desktop-windows.svg" width="18" height="18" align="absmiddle" /> **Windows Desktop (`VertexAIRouter.exe`)** | Windows 10 / 11 | Single-file exe, tray icon, live request inspector | [`windows/README.md`](windows/README.md) |
+| <img src="docs/assets/icons/desktop-linux.svg" width="18" height="18" align="absmiddle" /> **Linux Desktop (`linux/install.sh`)** | Linux (systemd + GTK4) | Per-user systemd service + GTK4 settings window | [`linux/README.md`](linux/README.md) |
 
 ### Bootstrapper (Windows, Linux, macOS)
 
-`install_and_run.py` is a stdlib-only script: it fetches the latest `main` (`git clone
---depth 1`, or the source zip when `git` is missing), creates `.venv`, installs
-`requirements.txt`, writes `.env` with a random `PROXY_API_KEY`, and stops until
-`GCP_PROJECT_ID` is set.
+`install_and_run.py` is a stdlib-only script: it fetches `main` (`git clone --depth 1` or zip with path-traversal validation), creates `.venv`, installs `requirements.txt`, writes `.env` (mode `0600` on POSIX) with a random `PROXY_API_KEY`, and stops until `GCP_PROJECT_ID` is set.
 
 ```bash
 # Linux / macOS
@@ -63,110 +99,75 @@ Invoke-WebRequest -Uri https://raw.githubusercontent.com/mr-yeswise/vertex-ai-ro
 python install_and_run.py
 ```
 
-It installs into `./vertex-ai-router` by default.
-
 | Flag | Effect |
 |---|---|
-| `--dir DIR` | install directory (default `./vertex-ai-router`) |
-| `--run` | start uvicorn after the configuration checks pass |
-| `--repo owner/name` | fetch another fork (or set `VERTEX_ROUTER_REPO`) |
+| `--dir DIR` | Install directory (default `./vertex-ai-router`) |
+| `--run` | Start `uvicorn` on `127.0.0.1` after configuration checks pass |
+| `--repo owner/name` | Fetch another fork (or set `VERTEX_ROUTER_REPO`) |
 
-Then edit `vertex-ai-router/.env`, set `GCP_PROJECT_ID`, and start it:
+Edit `vertex-ai-router/.env` to set `GCP_PROJECT_ID`, authenticate with `gcloud`, and start the server:
 
 ```bash
 cd vertex-ai-router
-python install_and_run.py --run     # or: .venv/bin/python -m uvicorn main:app
-                                    # Windows: .venv/Scripts/python.exe -m uvicorn main:app
+gcloud auth application-default login
+python3 install_and_run.py --run    # or: .venv/bin/python -m uvicorn main:app
+                                    # Windows: .venv\Scripts\python.exe -m uvicorn main:app
 ```
 
-Re-running the script updates an existing install (`git pull --ff-only`) and never
-overwrites an existing `.env`.
+> [!NOTE]
+> Re-running `install_and_run.py` updates an existing git checkout (`git pull --ff-only`) and never overwrites an existing `.env`.
 
 ### From a checkout (manual)
 
 ```bash
 git clone https://github.com/mr-yeswise/vertex-ai-router
 cd vertex-ai-router
-cp .env.example .env                     # then edit .env (see Configure)
+cp .env.example .env                     # set GCP_PROJECT_ID and a random PROXY_API_KEY
 gcloud auth application-default login    # or set GOOGLE_APPLICATION_CREDENTIALS
 uv venv .venv && uv pip install -r requirements.txt
 uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-Without `uv`: `python3 -m venv .venv`, `source .venv/bin/activate`
-(Windows: `.venv\Scripts\activate`), `pip install -r requirements.txt`. `python main.py`
-starts uvicorn with the same loopback defaults.
+Without `uv`: `python3 -m venv .venv`, activate it (`.venv/bin/activate` or `.venv\Scripts\activate`), `pip install -r requirements.txt`, then run `python main.py` (which uses the same loopback defaults).
+
+On Windows, [`setup_vertex.ps1`](setup_vertex.ps1) verifies `gcloud`, ADC, IAM permissions (`aiplatform.endpoints.predict`), billing, enabled APIs, and `.env` (read-only by default; pass `-Apply` to write changes).
 
 ### Desktop apps
 
-- **Windows:** `VertexAIRouter.exe` — a single file, no Python needed. CI builds it from
-  every commit on `main` and publishes it in
-  [Releases](https://github.com/mr-yeswise/vertex-ai-router/releases) together with
-  `SHA256SUMS.txt`; if no build is published yet, build it yourself with
-  `windows\build.ps1`. See [`windows/README.md`](windows/README.md).
-- **Linux:** `linux/install.sh` installs the router as a systemd **user** service plus a
-  GTK4 settings window (project, region, credentials, port, API key, start/stop, autostart,
-  connection test, log). No sudo needed. See [`linux/README.md`](linux/README.md).
+- **Windows:** Download `VertexAIRouter.exe` and `SHA256SUMS.txt` from [Releases](https://github.com/mr-yeswise/vertex-ai-router/releases) (or build locally with `windows\build.ps1`). Includes Overview, live Request Inspector, Log viewer, Playground, Settings, and close-to-tray. See [`windows/README.md`](windows/README.md).
+- **Linux:** Run `linux/install.sh` (no `sudo` needed) to install `vertex-ai-router.service` (hardened systemd user unit) and the `vertex-ai-router-gui` GTK4 + libadwaita settings app. See [`linux/README.md`](linux/README.md).
 
-## Configure
+## Request Lifecycle & API Reference
 
-All settings are environment variables, read from the first file that exists — in this
-order, with variables already in the environment winning — and all of them appear in
-`.env.example`:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/request-pipeline-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/request-pipeline-light.svg" />
+    <img alt="Vertex AI Router Request Lifecycle and Error Mapping" src="docs/assets/request-pipeline-light.svg" width="100%" />
+  </picture>
+</p>
 
-1. `$VERTEX_ROUTER_CONFIG` (explicit path)
-2. `$XDG_CONFIG_HOME/vertex-ai-router/router.env` (default `~/.config/vertex-ai-router/router.env`)
-3. `./.env` next to `main.py`
+Base URL: `http://127.0.0.1:8000` (OpenAI SDK base URL: `http://127.0.0.1:8000/v1`, interactive Swagger docs: `http://127.0.0.1:8000/docs`). Clients reading `OPENAI_BASE_URL` and `OPENAI_API_KEY` work without code changes.
 
-Required:
+| Endpoint | Method | Auth | Behaviour |
+|---|---|---|---|
+| `/health` | `GET` | None | Returns `{"status": "healthy", "project": …, "region": …}`. |
+| `/v1/models` | `GET` | Bearer | Live Gemini models in your project merged with the curated catalog (`?publisher=google`). |
+| `/v1/chat/completions` | `POST` | Bearer | Non-streaming & SSE streaming, `tools` / `tool_choice`, `json_object`, mapped `finish_reason`, `usage`. |
+| `/v1/embeddings` | `POST` | Bearer | `input` string or list, optional `dimensions` → `output_dimensionality`. |
 
-| Variable | Meaning |
-|---|---|
-| `GCP_PROJECT_ID` | Google Cloud project id the router bills and queries. No default. |
-| `PROXY_API_KEY` | The bearer key your clients send. At least 24 characters, and not the `.env.example` placeholder. |
-
-Optional:
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `GCP_REGION` | `global` | Vertex AI location. `global` serves current Gemini models. |
-| `DEFAULT_CHAT_MODEL` | `google/gemini-4-argon` | Used when a chat request sends an empty `model`. |
-| `DEFAULT_EMBEDDING_MODEL` | `gemini-embedding-001` | Fallback when an embeddings request sends an empty `model`. The Gemini-only rule still applies, so set it to a `gemini-*` id such as `gemini-embedding-001`. |
-| `ROUTER_HOST` | `127.0.0.1` | Bind address (`python main.py` only). |
-| `ROUTER_PORT` | `8000` | Port (`python main.py` only). |
-| `ROUTER_CORS_ORIGINS` | local dev ports | Comma-separated origins allowed by CORS (`allow_credentials=false`). |
-| `VERTEX_RETRY_ATTEMPTS` | `4` | Total tries per request (`1` disables retries). |
-| `VERTEX_RETRY_BASE_DELAY` | `1.0` | First backoff delay, seconds. |
-| `VERTEX_RETRY_MAX_DELAY` | `8.0` | Backoff ceiling, seconds. |
-| `VERTEX_RETRY_AFTER` | `5` | `Retry-After` sent to the client on a final `429`. |
-| `GOOGLE_APPLICATION_CREDENTIALS` | unset | Path to a service-account key; unset means gcloud ADC. |
-
-The router refuses to start when `GCP_PROJECT_ID` is empty or `PROXY_API_KEY` is empty,
-shorter than 24 characters, or the shipped placeholder. `GOOGLE_API_KEY` and
-`GEMINI_API_KEY` are removed from the environment at startup, so the SDK cannot silently
-switch to Express mode.
+**Accepted model IDs:** `gemini-*`, `google/gemini-*`, `models/gemini-*`, `publishers/google/models/gemini-*` (validated against `^gemini-[a-z0-9._-]+$` with no `..`). All other models are rejected with HTTP `400 model_not_allowed`.
 
 ### Worked example
-
-A project called `example-gemini-project`, regional default `global`, and a generated key:
 
 ```ini
 # .env
 GCP_PROJECT_ID=example-gemini-project
 GCP_REGION=global
-PROXY_API_KEY=<paste 43 random characters from: openssl rand -base64 32>
+PROXY_API_KEY=<paste 43 random chars from: openssl rand -base64 32>
 DEFAULT_CHAT_MODEL=gemini-2.5-flash
 DEFAULT_EMBEDDING_MODEL=gemini-embedding-001
 ```
-
-```bash
-gcloud auth application-default login --project example-gemini-project
-.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
-curl -s http://127.0.0.1:8000/health
-# {"status":"healthy","project":"example-gemini-project","region":"global"}
-```
-
-Point a client at it — the endpoint is your own machine, nothing else changes:
 
 ```python
 from openai import OpenAI
@@ -186,25 +187,11 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-## Usage
-
-Base URL `http://127.0.0.1:8000`. `/v1/*` requires `Authorization: Bearer <PROXY_API_KEY>`.
-Interactive API docs are served at `http://127.0.0.1:8000/docs`. Clients that read
-`OPENAI_BASE_URL` and `OPENAI_API_KEY` from the environment need nothing else:
-`OPENAI_BASE_URL=http://127.0.0.1:8000/v1`.
-
-| Endpoint | Method | Auth | Notes |
-|---|---|---|---|
-| `/health` | GET | none | `{"status": "healthy", "project": …, "region": …}`. |
-| `/v1/models` | GET | Bearer | Gemini models in your project plus the built-in catalog. `?publisher=google` filters. |
-| `/v1/chat/completions` | POST | Bearer | Streaming, tools, JSON mode. |
-| `/v1/embeddings` | POST | Bearer | `input` string or list, optional `dimensions`. |
-
-Accepted model ids: `gemini-*`, `google/gemini-*`, `models/gemini-*`,
-`publishers/google/models/gemini-*`. Anything else is rejected with HTTP 400
-`model_not_allowed`.
+<details>
+<summary><strong>More examples: SSE streaming with usage, embeddings, and <code>test_agent.py</code></strong></summary>
 
 ```bash
+# Streaming chat with token usage chunk
 curl -s http://127.0.0.1:8000/v1/chat/completions \
   -H "Authorization: Bearer $PROXY_API_KEY" \
   -H "Content-Type: application/json" \
@@ -212,25 +199,71 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
        "messages": [{"role": "user", "content": "Hello"}],
        "stream": true,
        "stream_options": {"include_usage": true}}'
-```
 
-Streaming is OpenAI SSE (`data: {...}` chunks, then `data: [DONE]`). The `usage` chunk is
-only sent when the request sets `stream_options.include_usage`; a mid-stream upstream
-error is delivered in-band as an `error` chunk followed by `[DONE]`.
+# Embeddings
+curl -s http://127.0.0.1:8000/v1/embeddings \
+  -H "Authorization: Bearer $PROXY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "gemini-embedding-001", "input": "Vertex AI embeddings", "dimensions": 768}'
 
-`test_agent.py` is a ready-to-run smoke test against a running router; it reads
-`PROXY_API_KEY` and `PROXY_BASE_URL` (default `http://127.0.0.1:8000/v1`) from the
-environment:
-
-```bash
+# Ready-to-run OpenAI SDK smoke test
 PROXY_API_KEY=... python test_agent.py
 ```
 
-### Router Studio (optional)
+Streaming emits OpenAI SSE chunks (`data: {...}\n\n`) and ends with `data: [DONE]\n\n`. The `usage` chunk is sent when `stream_options.include_usage` is enabled; mid-stream upstream errors are emitted in-band as an `error` chunk before `[DONE]`.
 
-`frontend/` is a React + Vite companion UI (model explorer, playground, install docs tab);
-`backend/` is an experimental Node/Express proxy used only by the UI's `cloud_gemini` mode.
-Neither is needed to run the router.
+</details>
+
+## Configuration
+
+Settings load from environment variables, then from the **first** file found below (existing environment variables always win):
+
+1. `$VERTEX_ROUTER_CONFIG` (explicit path)
+2. `$XDG_CONFIG_HOME/vertex-ai-router/router.env` (default `~/.config/vertex-ai-router/router.env`)
+3. `./.env` next to `main.py`
+
+### Required
+
+| Variable | Meaning |
+|---|---|
+| `GCP_PROJECT_ID` | Google Cloud project ID that the router queries and bills. No default. |
+| `PROXY_API_KEY` | Bearer key expected from clients. At least 24 chars, never the `.env.example` placeholder. |
+
+### Optional
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GCP_REGION` | `global` | Vertex AI location (`global` serves current Gemini models). |
+| `DEFAULT_CHAT_MODEL` | `google/gemini-4-argon` | Fallback when a chat request omits `model`. |
+| `DEFAULT_EMBEDDING_MODEL` | `gemini-embedding-001` | Fallback when an embeddings request omits `model`. |
+| `ROUTER_HOST` | `127.0.0.1` | Bind address (`python main.py` only). |
+| `ROUTER_PORT` | `8000` | Listen port (`python main.py` only). |
+| `ROUTER_CORS_ORIGINS` | local dev ports | Comma-separated CORS origins (`allow_credentials=false`). |
+| `VERTEX_RETRY_ATTEMPTS` | `4` | Total attempts per upstream call (`1` disables retries). |
+| `VERTEX_RETRY_BASE_DELAY` | `1.0` | Initial backoff delay (seconds). |
+| `VERTEX_RETRY_MAX_DELAY` | `8.0` | Maximum backoff delay (seconds). |
+| `VERTEX_RETRY_AFTER` | `5` | `Retry-After` header (seconds) returned on final `429`. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | unset | Path to a service-account JSON key; unset uses `gcloud` ADC. |
+
+> [!IMPORTANT]
+> The router refuses to start if `GCP_PROJECT_ID` is empty or `PROXY_API_KEY` is missing, shorter than 24 characters, or equal to the shipped placeholder. `GOOGLE_API_KEY` and `GEMINI_API_KEY` are removed from the process environment at startup so the SDK cannot fall back to Express mode.
+
+## Security Posture
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/security-boundary-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/security-boundary-light.svg" />
+    <img alt="Vertex AI Router Security and Credential Posture" src="docs/assets/security-boundary-light.svg" width="100%" />
+  </picture>
+</p>
+
+- **Keep it on loopback:** Changing `ROUTER_HOST` exposes a service guarded solely by `PROXY_API_KEY` in front of your Google Cloud billing account. Keep `127.0.0.1` unless fronted by your own authentication layer.
+- **Vulnerability reporting:** See [`SECURITY.md`](SECURITY.md).
+
+## Router Studio (Optional)
+
+<p><img src="docs/assets/icons/studio-ui.svg" width="20" height="20" align="absmiddle" />&nbsp; <code>frontend/</code> is a React 19 + Vite companion UI (Model Explorer, Playground, Local Install Guide), and <code>backend/</code> is an experimental Node/Express proxy used only by the UI's <code>cloud_gemini</code> mode. Neither is required to run the Python router.</p>
 
 ```bash
 npm install                            # repository root: frontend + backend workspaces
@@ -240,97 +273,68 @@ npm start --prefix backend             # http://127.0.0.1:5000
 npm run dev --prefix frontend          # Vite dev server, proxies /api-proxy and /ws-proxy to :5000
 ```
 
-`PROXY_HEADER` must equal `VITE_APP_PROXY_HEADER`, which authenticates both `/api-proxy`
-(`X-App-Proxy`) and `/ws-proxy` (`Sec-WebSocket-Protocol: vertex-proxy-auth.<token>`).
-Requests forward to public `*.aiplatform.googleapis.com` endpoints. The Live view needs
-`VITE_BACKEND_WS_URL` (`ws://localhost:5000/ws-proxy`) or uses the default Vertex Live URL
-intercepted by the browser shim.
+`PROXY_HEADER` must match `VITE_APP_PROXY_HEADER`, which authenticates both `/api-proxy` (`X-App-Proxy`) and `/ws-proxy` (`Sec-WebSocket-Protocol: vertex-proxy-auth.<token>`, plus loopback `Origin` checks and rate limiting). All proxy traffic targets public `*.aiplatform.googleapis.com` endpoints.
 
 ## Troubleshooting
 
-**`RuntimeError: PROXY_API_KEY must be set to a random key of at least 24 characters`** —
-the key is empty, too short, or still `CHANGE_ME_to_a_random_key_min_24_chars`. Generate
-one with `openssl rand -base64 32` and put it in `.env`.
+- **`RuntimeError: PROXY_API_KEY must be set to a random key of at least 24 characters`** — Generate one with `openssl rand -base64 32` and put it in `.env`.
+- **HTTP `502` with `Vertex AI upstream error 403` (or `401`)** — Your *Google* credentials failed, not the client's key (mapped to `502` so OpenAI SDKs don't report a bad API key). Run `gcloud auth application-default login`, ensure `gcloud auth application-default set-quota-project <project>` points at your project, or check `GOOGLE_APPLICATION_CREDENTIALS`. Verify with `gcloud auth application-default print-access-token`.
+- **HTTP `429` after retries** — Preview models share Vertex dynamic quota. Raise `VERTEX_RETRY_ATTEMPTS` or `VERTEX_RETRY_MAX_DELAY`; clients receive `Retry-After`.
+- **HTTP `400 model_not_allowed`** — Only Gemini IDs are routed. Call `GET /v1/models` to see models enabled in your project.
+- **Windows SmartScreen warning** — The released exe is unsigned. Verify its SHA-256 hash against `SHA256SUMS.txt` from the same [GitHub Release](https://github.com/mr-yeswise/vertex-ai-router/releases), then click *More info → Run anyway*.
 
-**HTTP 502 with `Vertex AI upstream error 403` (or 401)** — the router's *Google*
-credentials failed, not the client's key; upstream 401/403 are deliberately surfaced as
-502 so OpenAI clients do not report a bad API key. Re-run
-`gcloud auth application-default login` with the project that has the Vertex AI API
-enabled (`gcloud auth application-default set-quota-project <project>` fixes a stale quota
-project), or correct `GOOGLE_APPLICATION_CREDENTIALS`. Check the effective identity with
-`gcloud auth application-default print-access-token` and the project with
-`gcloud config get-value project`.
+## Development & CI/CD
 
-**HTTP 429, or 429 after the router's retries** — preview Gemini models run on Vertex's
-shared dynamic quota, so a 429 usually means shared capacity is busy. The response carries
-`Retry-After`; raise `VERTEX_RETRY_ATTEMPTS` or the delay ceiling if you hit it often.
-
-**HTTP 400 `model_not_allowed`** — the model id is not Gemini. Call `GET /v1/models` for
-ids this project can reach; partner Model Garden models and custom endpoints are refused
-by design.
-
-**Windows: "Windows protected your PC"** — the released exe is unsigned, so SmartScreen
-warns on first start. Compare the download against `SHA256SUMS.txt` from the same release,
-then choose *More info → Run anyway*.
-
-## Development
+All test suites run completely offline against fakes — no Google credentials required:
 
 ```bash
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r requirements.txt     # Windows: .venv/Scripts/python.exe
 
-git ls-files '*.py' | xargs .venv/bin/python -m py_compile       # what CI compiles
-.venv/bin/python test_upstream_errors.py                         # retries, status mapping, stream errors
-.venv/bin/python linux/tests/test_linux_app.py                   # Linux app config, permissions, service
+# Python router & Linux app tests
+git ls-files '*.py' | xargs .venv/bin/python -m py_compile
+.venv/bin/python test_upstream_errors.py
+.venv/bin/python linux/tests/test_linux_app.py
+
+# SVG asset XML validation
+.venv/bin/python -c "import glob, xml.etree.ElementTree as ET; files = sorted(glob.glob('docs/assets/**/*.svg', recursive=True)); [ET.parse(f) for f in files]; print(f'OK: {len(files)} SVGs')"
+
+# Studio proxy & frontend checks
+npm ci
+node --check backend/server.js && node --check frontend/vertex-ai-proxy-interceptor.js
+node backend/test_proxy.mjs
+npm run build --prefix frontend
 ```
 
-There is no pytest; the tests are standalone scripts that exit non-zero on failure. No
-Google credentials are needed for any of them — upstream calls are faked. CI
-(`.github/workflows/ci.yml`) runs exactly these three steps on Python 3.12, then builds
-`dist/VertexAIRouter.exe` with `windows/build.ps1` and releases it from `main`.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs four jobs on every push to `main` (with commit-SHA pinned actions):
+1. **`Tests (offline)`** (Ubuntu, Python 3.12): `py_compile`, `test_upstream_errors.py`, `linux/tests/test_linux_app.py`, and SVG asset validation.
+2. **`Studio (Node + Frontend)`** (Ubuntu, Node 22): `npm ci`, JS syntax checks, `backend/test_proxy.mjs`, and `frontend` Vite production build.
+3. **`Build VertexAIRouter.exe`** (Windows): builds `dist/VertexAIRouter.exe` via `windows/build.ps1` and computes `SHA256SUMS.txt`.
+4. **`Release`** (Ubuntu, `main` pushes only): publishes `VertexAIRouter.exe` and `SHA256SUMS.txt` as a GitHub Release.
 
-Windows exe, locally:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\build.ps1
-```
-
-## Project layout
+## Project Layout & Docs
 
 ```text
-main.py                  # the FastAPI router (the product)
-install_and_run.py       # stdlib bootstrapper: fetch main, venv, .env, optional --run
-.env.example             # every setting, with comments
+main.py                  # FastAPI OpenAI <-> Vertex AI Gemini router (primary product)
+install_and_run.py       # Stdlib bootstrapper: fetch main, venv, .env (0600), --run
+.env.example             # Full environment reference
 test_agent.py            # OpenAI SDK smoke test against a running router
-test_upstream_errors.py  # offline tests
-setup_vertex.ps1         # Windows helper: gcloud/ADC/billing/API checks, .env
-linux/                   # systemd user service + GTK4 settings app
-windows/                 # PyInstaller one-file desktop app
-frontend/, backend/      # optional Router Studio UI + its Node proxy
+test_upstream_errors.py  # Offline router test suite (retries, auth, traversal, CORS, tools)
+setup_vertex.ps1         # Windows gcloud / ADC / IAM / billing check & setup helper
+docs/assets/             # Dual-theme Google Cloud architecture SVGs and vector icons
+linux/                   # Systemd user service + GTK4/libadwaita settings app + tests
+windows/                 # PyInstaller single-file Windows control panel + tray app
+backend/, frontend/      # Optional Router Studio UI + Express proxy + offline tests
 ```
 
-Deeper docs: [`CODEBASE.md`](CODEBASE.md) (architecture, request paths, where a change
-belongs), [`linux/README.md`](linux/README.md), [`windows/README.md`](windows/README.md).
-
-## Security
-
-- **Where keys live:** `PROXY_API_KEY` and the project id sit in `.env` (or the desktop
-  app's `router.env`, mode 0600). `.env` is gitignored; never commit a real one. The
-  service-account key stays wherever `GOOGLE_APPLICATION_CREDENTIALS` points — the router
-  only reads it.
-- **What is sent where:** requests leave your machine only for Vertex AI
-  (`*.googleapis.com`) under the credentials above. The router itself has no telemetry, no
-  third-party endpoint and no outbound call you did not ask for; `/health` reports the
-  project id and region locally.
-- **Exposure:** the default bind is `127.0.0.1`. Changing `ROUTER_HOST` exposes a service
-  protected by nothing but the API key, in front of your Google billing account. Keep it
-  on loopback unless you put it behind your own auth.
-- **No API-key mode:** the router always authenticates through ADC or a service account;
-  `GOOGLE_API_KEY` and `GEMINI_API_KEY` are dropped at startup.
-
-Found a vulnerability? See [`SECURITY.md`](SECURITY.md).
-
-Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+| Document | Covers |
+|---|---|
+| [`CODEBASE.md`](CODEBASE.md) | Architecture internals, request paths, and where changes belong |
+| [`windows/README.md`](windows/README.md) | Windows desktop app, tray mode, request inspector, and exe build |
+| [`linux/README.md`](linux/README.md) | Linux systemd user service and GTK4 settings app |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Coding scope, PR checklist, and offline CI verification |
+| [`SECURITY.md`](SECURITY.md) | Threat model, operator responsibilities, and private disclosure |
+| [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) | Apache-2.0 notices for the optional Studio proxy scaffolding |
 
 ## License
 

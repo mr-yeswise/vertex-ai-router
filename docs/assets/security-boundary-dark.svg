@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="320" viewBox="0 0 1100 320">
+  <rect x="0.5" y="0.5" width="1099" height="319" rx="14" fill="#0D1117" stroke="#30363D"/>
+
+  <text x="28" y="34" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="17" font-weight="600" fill="#E6EDF3">Security &amp; Credential Posture</text>
+  <text x="1072" y="34" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" fill="#8B949E">Zero telemetry · Loopback default · Project-scoped</text>
+  <line x1="0" y1="50" x2="1100" y2="50" stroke="#30363D"/>
+
+  <!-- Column 1: Stays Local -->
+  <rect x="24" y="70" width="334" height="226" rx="11" fill="#1C2128" stroke="#2C4875" stroke-width="1.3"/>
+  <rect x="24" y="70" width="334" height="36" rx="11" fill="#17253D"/>
+  <rect x="24" y="96" width="334" height="10" fill="#17253D"/>
+  <text x="42" y="94" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#8AB4F8">Stays Local on Your Machine</text>
+  <text x="42" y="132" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Loopback binding (127.0.0.1)</text>
+  <text x="54" y="150" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">No LAN exposure unless explicitly set</text>
+  <text x="42" y="178" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Private settings (0600 / 0700)</text>
+  <text x="54" y="196" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">POSIX .env &amp; router.env owner-only</text>
+  <text x="42" y="224" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• ADC or Service Account JSON</text>
+  <text x="54" y="242" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Read locally; never logged or printed</text>
+  <text x="42" y="270" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Strict CORS (credentials off)</text>
+
+  <!-- Column 2: Blocked by Design -->
+  <rect x="383" y="70" width="334" height="226" rx="11" fill="#1C2128" stroke="#6E2B2F" stroke-width="1.3"/>
+  <rect x="383" y="70" width="334" height="36" rx="11" fill="#30181A"/>
+  <rect x="383" y="96" width="334" height="10" fill="#30181A"/>
+  <text x="401" y="94" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#F28B82">Blocked by Design</text>
+  <text x="401" y="132" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• No API-key Express mode</text>
+  <text x="413" y="150" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Drops GOOGLE_API_KEY &amp; GEMINI_API_KEY</text>
+  <text x="401" y="178" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Weak / placeholder keys refused</text>
+  <text x="413" y="196" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Startup requires &gt;=24-char random key</text>
+  <text x="401" y="224" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Non-Gemini &amp; '..' paths rejected</text>
+  <text x="413" y="242" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">Strict regex prevents partner billing</text>
+  <text x="401" y="270" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Studio WS auth + Origin check</text>
+
+  <!-- Column 3: Single Outbound Path -->
+  <rect x="742" y="70" width="334" height="226" rx="11" fill="#1C2128" stroke="#265436" stroke-width="1.3"/>
+  <rect x="742" y="70" width="334" height="36" rx="11" fill="#132A1C"/>
+  <rect x="742" y="96" width="334" height="10" fill="#132A1C"/>
+  <text x="760" y="94" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#81C995">Single Outbound Path</text>
+  <text x="760" y="132" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Official *.googleapis.com only</text>
+  <text x="772" y="150" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">No third-party hosts, no clients6 proxy</text>
+  <text x="760" y="178" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Zero hidden telemetry</text>
+  <text x="772" y="196" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">No analytics, phone-home, or key sync</text>
+  <text x="760" y="224" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• SSRF allowlist on Studio proxy</text>
+  <text x="772" y="242" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#8B949E">URL parsed &amp; pinned to GCP region host</text>
+  <text x="760" y="270" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#E6EDF3">• Quota stays in your GCP project</text>
+</svg>

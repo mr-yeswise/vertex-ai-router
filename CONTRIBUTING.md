@@ -21,13 +21,18 @@ against fakes.
 
 ## Tests
 
-CI runs these three steps, in this order, on Python 3.12; run the same locally before
-opening a PR.
+CI runs the offline Python suite, SVG XML checks, Studio Node/Frontend checks, and the Windows exe build; run the same checks locally before opening a PR:
 
 ```bash
 .venv/bin/python -m py_compile $(git ls-files '*.py')   # CI compiles every tracked .py file
-.venv/bin/python test_upstream_errors.py                # retries, status mapping, stream errors
+.venv/bin/python test_upstream_errors.py                # retries, status mapping, stream errors, security
 .venv/bin/python linux/tests/test_linux_app.py          # Linux app config, permissions, service
+.venv/bin/python -c "import glob, xml.etree.ElementTree as ET; [ET.parse(f) for f in glob.glob('docs/assets/**/*.svg', recursive=True)]"
+
+npm ci
+node --check backend/server.js && node --check frontend/vertex-ai-proxy-interceptor.js
+node backend/test_proxy.mjs
+npm run build --prefix frontend
 ```
 
 There is no pytest and no linter. The test scripts assert and exit non-zero on failure, so

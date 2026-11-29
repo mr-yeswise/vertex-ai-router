@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="470" viewBox="0 0 1100 470">
+  
+  <defs>
+    <marker id="arr-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#5F6368"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1A73E8"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#1E8E3E"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#D93025"/>
+    </marker>
+  </defs>
+  <rect x="0.5" y="0.5" width="1099" height="469" rx="14" fill="#FFFFFF" stroke="#DADCE0"/>
+
+  <!-- Header -->
+  <text x="28" y="34" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="17" font-weight="600" fill="#202124">System Architecture &amp; Trust Boundary</text>
+  <text x="1072" y="34" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="12" fill="#5F6368">No third-party endpoints · No API-key Express mode</text>
+  <line x1="0" y1="50" x2="1100" y2="50" stroke="#DADCE0"/>
+
+  <!-- Zone 1: Clients -->
+  <rect x="24" y="70" width="246" height="374" rx="12" fill="#F8FAFD" stroke="#DADCE0"/>
+  <text x="42" y="96" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#202124">Your Clients</text>
+  <text x="42" y="114" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">Unchanged OpenAI SDK callers</text>
+
+  <rect x="40" y="134" width="214" height="72" rx="9" fill="#FFFFFF" stroke="#DADCE0"/>
+  <text x="54" y="158" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13" font-weight="600" fill="#202124">OpenAI SDK / Agents</text>
+  <text x="54" y="177" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#1A73E8">OPENAI_BASE_URL=:8000/v1</text>
+  <text x="54" y="194" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#5F6368">Authorization: Bearer ...</text>
+
+  <rect x="40" y="220" width="214" height="72" rx="9" fill="#FFFFFF" stroke="#DADCE0"/>
+  <text x="54" y="244" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13" font-weight="600" fill="#202124">CLI &amp; Smoke Tests</text>
+  <text x="54" y="263" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#5F6368">curl / test_agent.py</text>
+  <text x="54" y="280" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#5F6368">SSE stream &amp; embeddings</text>
+
+  <rect x="40" y="318" width="214" height="106" rx="9" fill="#FFFFFF" stroke="#DADCE0" stroke-dasharray="4 3"/>
+  <text x="54" y="342" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Router Studio UI (optional)</text>
+  <text x="54" y="361" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#5F6368">frontend/ · React 19 + Vite</text>
+  <text x="54" y="381" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#5F6368">live_fastapi -> :8000</text>
+  <text x="54" y="399" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#5F6368">cloud_gemini -> :5000</text>
+
+  <!-- Zone 2: Local Machine -->
+  <rect x="306" y="70" width="446" height="374" rx="12" fill="#F8FAFD" stroke="#AECBFA" stroke-width="1.3"/>
+  <text x="324" y="96" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#202124">Local Machine (127.0.0.1 Trust Boundary)</text>
+  <text x="324" y="114" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">Credentials never leave this boundary except as OAuth tokens to Google</text>
+
+  <!-- Primary Router Card -->
+  <rect x="324" y="134" width="410" height="164" rx="10" fill="#FFFFFF" stroke="#1A73E8" stroke-width="1.5"/>
+  <rect x="324" y="134" width="410" height="34" rx="10" fill="#E8F0FE"/>
+  <rect x="324" y="158" width="410" height="10" fill="#E8F0FE"/>
+  <text x="340" y="156" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#202124">FastAPI Router · main.py (:8000)</text>
+  <text x="718" y="156" text-anchor="end" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#1A73E8">Primary product</text>
+
+  <text x="340" y="190" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12" fill="#202124">1. Constant-time Bearer check + strict CORS allowlist</text>
+  <text x="340" y="211" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12" fill="#202124">2. Gemini-only slug regex (rejects partner &amp; traversal paths)</text>
+  <text x="340" y="232" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12" fill="#202124">3. OpenAI &lt;-&gt; google-genai translation + thought_signature cache</text>
+  <text x="340" y="253" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12" fill="#202124">4. Drops GOOGLE_API_KEY / GEMINI_API_KEY at startup</text>
+
+  <!-- Desktop wrappers strip -->
+  <rect x="340" y="266" width="182" height="22" rx="5" fill="#F8F9FA" stroke="#DADCE0"/>
+  <text x="431" y="281" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#5F6368">Windows: VertexAIRouter.exe</text>
+  <rect x="534" y="266" width="184" height="22" rx="5" fill="#F8F9FA" stroke="#DADCE0"/>
+  <text x="626" y="281" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#5F6368">Linux: systemd + GTK4 GUI</text>
+
+  <!-- Optional Node Proxy Card -->
+  <rect x="324" y="318" width="410" height="106" rx="10" fill="#FFFFFF" stroke="#DADCE0" stroke-dasharray="4 3"/>
+  <text x="340" y="343" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#202124">Studio Proxy · backend/server.js (:5000)</text>
+  <rect x="650" y="328" width="70" height="20" rx="5" fill="#FEF7E0" stroke="#FDE293"/>
+  <text x="685" y="342" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#E37400">Optional</text>
+  <text x="340" y="366" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">• POST /api-proxy: constant-time X-App-Proxy, rate limit, SSRF allowlist</text>
+  <text x="340" y="385" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">• WS /ws-proxy: loopback Origin guard, Sec-WebSocket-Protocol auth</text>
+  <text x="340" y="404" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">• Uses public *.aiplatform.googleapis.com endpoints (Apache-2.0)</text>
+
+  <!-- Zone 3: Google Cloud -->
+  <rect x="788" y="70" width="288" height="374" rx="12" fill="#F8FAFD" stroke="#A8DAB5" stroke-width="1.3"/>
+  <text x="806" y="96" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#202124">Google Cloud Project</text>
+  <text x="806" y="114" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">Your project · Your IAM · Your billing</text>
+
+  <rect x="806" y="134" width="252" height="92" rx="9" fill="#FFFFFF" stroke="#A8DAB5"/>
+  <text x="822" y="158" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13" font-weight="600" fill="#202124">IAM &amp; Credentials</text>
+  <text x="822" y="178" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#1E8E3E">gcloud ADC / Service Account</text>
+  <text x="822" y="197" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11.5" fill="#5F6368">Role: Vertex AI User</text>
+  <text x="822" y="214" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" fill="#5F6368">aiplatform.endpoints.predict</text>
+
+  <rect x="806" y="242" width="252" height="182" rx="9" fill="#E6F4EA" stroke="#A8DAB5"/>
+  <text x="822" y="268" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="13.5" font-weight="600" fill="#202124">Vertex AI API</text>
+  <text x="822" y="287" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#1E8E3E">*.aiplatform.googleapis.com</text>
+  <line x1="822" y1="300" x2="1042" y2="300" stroke="#A8DAB5"/>
+  <text x="822" y="321" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#202124">gemini-4-argon</text>
+  <text x="822" y="340" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#202124">gemini-3.8-flash · 3.5-flash</text>
+  <text x="822" y="359" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#202124">gemini-2.5-pro / flash</text>
+  <text x="822" y="378" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="11" fill="#202124">gemini-embedding-001</text>
+  <text x="822" y="405" font-family="'Google Sans', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif" font-size="11" fill="#5F6368">Live API WebSocket (Studio WS)</text>
+
+  <!-- Connectors -->
+  <line x1="254" y1="170" x2="320" y2="170" stroke="#1A73E8" stroke-width="1.75" marker-end="url(#arr-blue)"/>
+  <line x1="254" y1="256" x2="320" y2="225" stroke="#5F6368" stroke-width="1.5" marker-end="url(#arr-muted)"/>
+  <path d="M 254 345 L 282 345 L 282 246 L 320 246" fill="none" stroke="#5F6368" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+  <line x1="254" y1="382" x2="320" y2="382" stroke="#5F6368" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+
+  <path d="M 734 210 L 769 210 L 769 305 L 802 305" fill="none" stroke="#1E8E3E" stroke-width="1.85" marker-end="url(#arr-green)"/>
+  <text x="769" y="199" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'Cascadia Code', Menlo, Consolas, monospace" font-size="10.5" font-weight="600" fill="#1E8E3E">HTTPS</text>
+  <line x1="734" y1="372" x2="802" y2="372" stroke="#5F6368" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arr-muted)"/>
+</svg>

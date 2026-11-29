@@ -1,4 +1,6 @@
-# Vertex AI Router on Linux
+# <img src="../docs/assets/icons/desktop-linux.svg" width="26" height="26" align="absmiddle" /> Vertex AI Router on Linux
+
+> [← Back to project README](../README.md) · [Architecture (`CODEBASE.md`)](../CODEBASE.md)
 
 A standalone desktop install of the router for Linux (built and tested on Fedora 45 with KDE Plasma 6). It has two parts:
 
@@ -7,7 +9,8 @@ A standalone desktop install of the router for Linux (built and tested on Fedora
 
 The router speaks the OpenAI API (`/v1/models`, `/v1/chat/completions`, `/v1/embeddings`). It sends requests to Gemini models on Vertex AI in your own Google Cloud project.
 
-The router itself — settings, endpoints, troubleshooting — is documented in [`../README.md`](../README.md); this page covers the Linux packaging.
+> [!NOTE]
+> The router's core settings, endpoints, and troubleshooting live in [`../README.md`](../README.md); this page covers the Linux desktop packaging.
 
 ## Install
 
