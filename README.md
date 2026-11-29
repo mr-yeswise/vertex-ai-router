@@ -238,7 +238,7 @@ Settings load from environment variables, then from the **first** file found bel
 | `DEFAULT_EMBEDDING_MODEL` | `gemini-embedding-001` | Fallback when an embeddings request omits `model`. |
 | `ROUTER_HOST` | `127.0.0.1` | Bind address (`python main.py` only). |
 | `ROUTER_PORT` | `8000` | Listen port (`python main.py` only). |
-| `ROUTER_CORS_ORIGINS` | local dev ports | Comma-separated CORS origins (`allow_credentials=false`). |
+| `ROUTER_CORS_ORIGINS` | local dev ports | Comma-separated CORS origins (`allow_credentials=false`). A `*` entry is ignored; an empty value disables CORS. |
 | `VERTEX_RETRY_ATTEMPTS` | `4` | Total attempts per upstream call (`1` disables retries). |
 | `VERTEX_RETRY_BASE_DELAY` | `1.0` | Initial backoff delay (seconds). |
 | `VERTEX_RETRY_MAX_DELAY` | `8.0` | Maximum backoff delay (seconds). |

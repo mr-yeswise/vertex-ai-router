@@ -80,14 +80,21 @@ class RouterConfig:
         {"id": "gemini-embedding-001", "owned_by": "google-vertex-ai", "publisher": "Google"},
     ]
 
-    CORS_ORIGINS: List[str] = [
-        o.strip()
-        for o in os.getenv(
-            "ROUTER_CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
-        ).split(",")
-        if o.strip()
-    ]
+    _cors_env = os.getenv("ROUTER_CORS_ORIGINS")
+    _cors_value = _cors_env if _cors_env is not None else (
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+    )
+    if _cors_env is not None and not _cors_env.strip():
+        logger.info("ROUTER_CORS_ORIGINS is empty; CORS is disabled.")
+    CORS_ORIGINS: List[str] = []
+    for _origin in _cors_value.split(","):
+        _origin = _origin.strip()
+        if not _origin:
+            continue
+        if _origin == "*":
+            logger.warning("Ignoring '*' in ROUTER_CORS_ORIGINS; wildcard origins are not allowed.")
+            continue
+        CORS_ORIGINS.append(_origin)
 
 
 config = RouterConfig()
@@ -282,7 +289,7 @@ class ChatCompletionRequest(BaseModel):
     max_completion_tokens: Optional[int] = None
     stream: Optional[bool] = False
     tools: Optional[List[ToolDefinition]] = None
-    tool_choice: Optional[Union[Literal["none", "auto", "required"], Dict[str, Any]]] = None
+    tool_choice: Any = None
     response_format: Optional[Dict[str, Any]] = None
 
 
@@ -589,33 +596,42 @@ def build_genai_contents(messages: List[ChatMessage]) -> tuple[Optional[str], Li
 # =====================================================================
 # FastAPI Router Endpoints
 # =====================================================================
-def build_tool_config(tool_choice: Any) -> Optional[types.ToolConfig]:
+def _invalid_tool_choice(message: str) -> HTTPException:
+    return HTTPException(
+        status_code=400,
+        detail={"error": {"message": message, "type": "invalid_request_error",
+                          "param": "tool_choice", "code": "invalid_tool_choice"}},
+    )
+
+
+def build_tool_config(tool_choice: Any, tool_names: Optional[List[str]] = None) -> Optional[types.ToolConfig]:
     if tool_choice is None:
         return None
     if isinstance(tool_choice, str):
         choice = tool_choice.lower()
         if choice == "none":
-            return types.ToolConfig(
-                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.NONE)
+            mode = types.FunctionCallingConfigMode.NONE
+        elif choice == "auto":
+            mode = types.FunctionCallingConfigMode.AUTO
+        elif choice == "required":
+            mode = types.FunctionCallingConfigMode.ANY
+        else:
+            raise _invalid_tool_choice("Invalid tool_choice; expected none, auto, required, or a named function.")
+        return types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode=mode))
+    if isinstance(tool_choice, dict):
+        function = tool_choice.get("function")
+        fn_name = function.get("name") if tool_choice.get("type") == "function" and isinstance(function, dict) else None
+        if not isinstance(fn_name, str) or not fn_name.strip():
+            raise _invalid_tool_choice("tool_choice.function.name must be a non-empty string.")
+        if fn_name not in (tool_names or []):
+            raise _invalid_tool_choice(f"Function '{fn_name}' in tool_choice is not present in tools.")
+        return types.ToolConfig(
+            function_calling_config=types.FunctionCallingConfig(
+                mode=types.FunctionCallingConfigMode.ANY,
+                allowed_function_names=[fn_name],
             )
-        if choice == "auto":
-            return types.ToolConfig(
-                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.AUTO)
-            )
-        if choice == "required":
-            return types.ToolConfig(
-                function_calling_config=types.FunctionCallingConfig(mode=types.FunctionCallingConfigMode.ANY)
-            )
-    elif isinstance(tool_choice, dict):
-        fn_name = (tool_choice.get("function") or {}).get("name")
-        if fn_name:
-            return types.ToolConfig(
-                function_calling_config=types.FunctionCallingConfig(
-                    mode=types.FunctionCallingConfigMode.ANY,
-                    allowed_function_names=[fn_name],
-                )
-            )
-    return None
+        )
+    raise _invalid_tool_choice("Invalid tool_choice; expected none, auto, required, or a named function.")
 
 
 def map_finish_reason(
@@ -623,10 +639,15 @@ def map_finish_reason(
 ) -> Literal["stop", "length", "tool_calls", "content_filter"]:
     if has_tool_calls:
         return "tool_calls"
-    raw = str(getattr(candidate, "finish_reason", "") or "").upper()
-    if "MAX_TOKENS" in raw:
+    reason = getattr(candidate, "finish_reason", "")
+    raw = getattr(reason, "name", None) or str(reason or "")
+    raw = raw.rsplit(".", 1)[-1].upper()
+    if raw == "MAX_TOKENS":
         return "length"
-    if any(tag in raw for tag in ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII")):
+    if any(tag in raw for tag in (
+        "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII",
+        "IMAGE_SAFETY", "MODEL_ARMOR", "CONTENT_FILTER", "JAILBREAK", "IMAGE_PROHIBITED_CONTENT",
+    )):
         return "content_filter"
     return "stop"
 
@@ -667,7 +688,10 @@ async def chat_completions(req: ChatCompletionRequest):
         ]
         genai_tools = [types.Tool(function_declarations=decls)]
 
-    tool_config = build_tool_config(req.tool_choice) if (req.tools or req.tool_choice == "none") else None
+    tool_names = [t.function.name for t in req.tools or []]
+    tool_config = build_tool_config(req.tool_choice, tool_names)  # validates; 400 on malformed input
+    if not req.tools and req.tool_choice != "none":
+        tool_config = None  # Vertex gets no ToolConfig without tools, as before
 
     gen_config = types.GenerateContentConfig(
         system_instruction=system_instruction,

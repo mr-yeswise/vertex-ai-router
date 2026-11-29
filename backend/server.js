@@ -304,7 +304,10 @@ function parsePattern(pattern) {
     params.push(match[1]);
     const literalPart = pattern.substring(lastIndex, match.index);
     parts.push(escapeRegex(literalPart));
-    parts.push(`(?<${match[1]}>[A-Za-z0-9\-_.!~*'():@]+)`);
+    const valuePattern = match[1] === 'version'
+      ? 'v1(?:beta\\d*|alpha\\d*)?'
+      : "[A-Za-z0-9\\-_.!~*'():@]+";
+    parts.push(`(?<${match[1]}>${valuePattern})`);
     lastIndex = paramRegex.lastIndex;
   }
   parts.push(escapeRegex(pattern.substring(lastIndex)));
@@ -323,8 +326,10 @@ function extractParams(patternInfo, url) {
   const params = {};
   for (let i = 0; i < patternInfo.params.length; i++) {
     const value = match[i + 1];
-    if (!isSafePathSegment(value)) return null;
-    params[patternInfo.params[i]] = value;
+    const name = patternInfo.params[i];
+    if (!isSafePathSegment(value) || (name === 'model' && value.includes('..'))) return null;
+    if (name === 'version' && !/^v1(beta\d*|alpha\d*)?$/.test(value)) return null;
+    params[name] = value;
   }
   return params;
 }
@@ -395,8 +400,8 @@ app.post('/api-proxy', async (req, res) => {
   });
 
   if (!apiClient) {
-    console.error(`[Node Proxy] No API client handler found for URL: ${originalUrl}`);
-    return res.status(404).json({ error: `No proxy handler found for URL: ${originalUrl}` });
+    console.error('[Node Proxy] Rejected unsupported proxy URL.');
+    return res.status(400).json({ error: 'Invalid or unsupported proxy URL.' });
   }
 
   const extractedParams = req.extractedParams;
@@ -550,13 +555,24 @@ const server = app.listen(PORT, API_BACKEND_HOST, () => {
 const WS_AUTH_PROTOCOL_PREFIX = 'vertex-proxy-auth.';
 const WS_RATE_WINDOW_MS = 15 * 60 * 1000;
 const WS_RATE_MAX = 30;
+const WS_RATE_MAX_IPS = 10_000;
 const wsRateHits = new Map();
 
 function isWsRateLimited(remoteAddress) {
   const key = remoteAddress || 'unknown';
   const now = Date.now();
+  for (const [ip, entry] of wsRateHits) {
+    if (now >= entry.resetAt) wsRateHits.delete(ip);
+  }
   const entry = wsRateHits.get(key);
-  if (!entry || now >= entry.resetAt) {
+  if (!entry) {
+    if (wsRateHits.size >= WS_RATE_MAX_IPS) {
+      wsRateHits.delete(wsRateHits.keys().next().value);
+    }
+    wsRateHits.set(key, { count: 1, resetAt: now + WS_RATE_WINDOW_MS });
+    return false;
+  }
+  if (now >= entry.resetAt) {
     wsRateHits.set(key, { count: 1, resetAt: now + WS_RATE_WINDOW_MS });
     return false;
   }

@@ -43,12 +43,38 @@ PREFS = APP_DIR / "app.json"
 os.environ["VERTEX_ROUTER_CONFIG"] = str(CONFIG)   # main.py loads this file first
 APP_DIR.mkdir(parents=True, exist_ok=True)
 
+class RotatingConsoleLog:
+    """Keep console output bounded during long-running desktop sessions."""
+    MAX_BYTES = 2_000_000
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.backup = path.with_name(path.name + ".1")
+        self.stream = open(path, "a", encoding="utf-8", buffering=1)
+
+    def write(self, value):
+        encoded = value.encode("utf-8")
+        if len(encoded) > self.MAX_BYTES:
+            value = encoded[-self.MAX_BYTES:].decode("utf-8", errors="ignore")
+            encoded = value.encode("utf-8")
+        if self.path.exists() and self.path.stat().st_size + len(encoded) > self.MAX_BYTES:
+            self.stream.close()
+            self.backup.unlink(missing_ok=True)
+            if self.path.exists():
+                os.replace(self.path, self.backup)
+            self.stream = open(self.path, "w", encoding="utf-8", buffering=1)
+        return self.stream.write(value)
+
+    def flush(self):
+        self.stream.flush()
+
+    def isatty(self):
+        return False
+
+
 # A windowed exe has no console: give stdout/stderr somewhere to go before anything logs.
 if sys.stdout is None or sys.stderr is None:
-    _console_log = APP_DIR / "console.log"
-    if _console_log.is_file() and _console_log.stat().st_size > 2_000_000:
-        _console_log.write_text("", encoding="utf-8")
-    _sink = open(_console_log, "a", encoding="utf-8", buffering=1)
+    _sink = RotatingConsoleLog(APP_DIR / "console.log")
     sys.stdout = sys.stdout or _sink
     sys.stderr = sys.stderr or _sink
 
@@ -110,7 +136,10 @@ def credential_summary(s: "vrc.RouterSettings") -> str:
         g = shutil.which("gcloud")
         if g:
             try:
-                out = subprocess.run([g, "config", "get-value", "account"], capture_output=True, text=True,
+                command = ["cmd", "/c", g, "config", "get-value", "account"] if (
+                    os.name == "nt" and g.lower().endswith((".cmd", ".bat"))
+                ) else [g, "config", "get-value", "account"]
+                out = subprocess.run(command, capture_output=True, text=True, shell=False,
                                      timeout=15, creationflags=NO_WINDOW)
                 who = out.stdout.strip().splitlines()[-1] if out.stdout.strip() else ""
             except (OSError, subprocess.SubprocessError):

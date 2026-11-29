@@ -123,6 +123,11 @@ def read_env(env_file: Path) -> dict[str, str]:
     return values
 
 
+def secure_env_file(env_file: Path) -> None:
+    if os.name != "nt":
+        os.chmod(env_file, 0o600)
+
+
 def write_env_value(env_file: Path, name: str, value: str) -> None:
     lines = env_file.read_text(encoding="utf-8").splitlines()
     for index, line in enumerate(lines):
@@ -130,16 +135,16 @@ def write_env_value(env_file: Path, name: str, value: str) -> None:
             lines[index] = f"{name}={value}"
             break
     env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    secure_env_file(env_file)
 
 
 def prepare_env(dest: Path) -> dict[str, str]:
     env_file = dest / ".env"
-    created = False
     if env_file.is_file():
         log(f"{env_file} already exists - leaving it untouched")
     elif (dest / ".env.example").is_file():
         shutil.copyfile(dest / ".env.example", env_file)
-        created = True
+        secure_env_file(env_file)
         log(f"created {env_file} from .env.example")
     else:
         fail("no .env.example in the download; cannot create .env")
@@ -148,8 +153,6 @@ def prepare_env(dest: Path) -> dict[str, str]:
         write_env_value(env_file, "PROXY_API_KEY", secrets.token_urlsafe(32))
         values["PROXY_API_KEY"] = "generated"
         log(f"wrote a random PROXY_API_KEY into {env_file} (the value is not printed)")
-    if created and os.name != "nt":
-        os.chmod(env_file, 0o600)
     return values
 
 

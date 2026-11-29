@@ -158,12 +158,12 @@ The optional Router Studio proxy files below are derived from Google Vertex AI S
       TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
       PARTICULAR PURPOSE. You are solely responsible for determining the
       appropriateness of using or redistributing the Work and assume any
-      risks associated with Your use of your exercise of permissions under
+      risks associated with Your exercise of permissions under
       this License.
 
    8. Limitation of Liability. In no event and under no legal theory,
       whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate arts or
+      unless required by applicable law (such as deliberate and
       grossly negligent acts) or agreed to in writing, shall any
       Contributor be liable to You for damages, including any direct,
       indirect, special, incidental, or consequential damages of any

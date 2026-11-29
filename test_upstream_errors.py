@@ -179,7 +179,28 @@ with TestClient(main.app) as client:
         check(f"tool_choice {tc_val}", r.status_code == 200 and tc_cfg.mode == exp_mode and tc_cfg.allowed_function_names == exp_names,
               f"{tc_cfg.mode} {tc_cfg.allowed_function_names}")
 
-    # 12. finish_reason mapping (non-streaming and streaming).
+    # 12. Malformed tool choices return OpenAI-style 400 errors.
+    for invalid_choice in [
+        "unknown", {"function": "x"}, {"type": "function", "function": {}},
+        {"type": "function", "function": {"name": "missing"}}, 7,
+    ]:
+        r = client.post("/v1/chat/completions", headers=H,
+                        json={**BODY, "tools": tools_payload, "tool_choice": invalid_choice})
+        error = r.json().get("detail", {}).get("error", {})
+        check(f"invalid tool_choice {invalid_choice!r} -> 400",
+              r.status_code == 400 and error.get("code") == "invalid_tool_choice" and bool(error.get("message")),
+              f"{r.status_code} {r.text[:150]}")
+    r = client.post("/v1/chat/completions", headers=H,
+                    json={**BODY, "tools": tools_payload,
+                          "tool_choice": {"type": "function", "function": {"name": "missing"}}})
+    check("unknown named function included in error",
+          r.status_code == 400 and "missing" in r.json().get("detail", {}).get("error", {}).get("message", ""), r.text[:150])
+
+    m.script, m.calls = [[reply("ok")]], 0
+    r = client.post("/v1/chat/completions", headers=H, json={**BODY, "tool_choice": "auto"})
+    check("tool_choice auto without tools still succeeds", r.status_code == 200 and m.calls == 1, r.text[:150])
+
+    # 13. finish_reason mapping (non-streaming and streaming).
     for vertex_fr, expected_fr in [(types.FinishReason.MAX_TOKENS, "length"), (types.FinishReason.SAFETY, "content_filter")]:
         m.script, m.calls = [[reply("cut", finish_reason=vertex_fr)]], 0
         r = client.post("/v1/chat/completions", headers=H, json=BODY)
@@ -195,7 +216,11 @@ with TestClient(main.app) as client:
         ][-1]
         check(f"stream finish_reason {expected_fr}", ev_fr == expected_fr, str(ev_fr))
 
-    # 13. CORS: untrusted origin gets no ACAO; localhost origin gets ACAO without credentials.
+    for vertex_fr in ["IMAGE_SAFETY", "MODEL_ARMOR", "PROHIBITED_CONTENT", "SPII", "BLOCKLIST", "RECITATION"]:
+        candidate = type("Candidate", (), {"finish_reason": vertex_fr})()
+        check(f"finish_reason {vertex_fr} string", main.map_finish_reason(candidate, False) == "content_filter")
+
+    # 14. CORS: untrusted origin gets no ACAO; localhost origin gets ACAO without credentials.
     r = client.get("/health", headers={"Origin": "https://evil.example"})
     check("CORS blocks untrusted origin", "access-control-allow-origin" not in r.headers, str(dict(r.headers)))
     r = client.get("/health", headers={"Origin": "http://127.0.0.1:5173"})
