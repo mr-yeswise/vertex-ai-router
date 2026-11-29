@@ -39,7 +39,8 @@ jobs:
       - name: Linux app layer
         run: .venv/bin/python linux/tests/test_linux_app.py
       - name: Validate SVG assets
-        run: .venv/bin/python -c "import glob, xml.etree.ElementTree as ET; files = sorted(glob.glob('docs/assets/**/*.svg', recursive=True)); assert files, 'no SVGs found'; [ET.parse(f) for f in files]; print(f'OK: {len(files)} SVGs parsed')"
+        run: |
+          .venv/bin/python -c "import glob, xml.etree.ElementTree as ET; files = sorted(glob.glob('docs/assets/**/*.svg', recursive=True)); assert files, 'no SVGs found'; [ET.parse(f) for f in files]; print(f'OK: {len(files)} SVGs parsed')"
 
   studio:
     name: Studio (Node + Frontend)
